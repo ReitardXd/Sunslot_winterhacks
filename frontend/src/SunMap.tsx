@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
-import { LngLatBounds, Map as MapLibreMap, NavigationControl } from "maplibre-gl";
+import { LngLatBounds, Map as MapLibreMap, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
+
+setWorkerUrl(workerUrl);
 import type { FeatureCollection, Polygon } from "geojson";
 
 type Props = { minutes: number };
