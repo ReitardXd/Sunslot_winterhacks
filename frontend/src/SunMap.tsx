@@ -67,6 +67,7 @@ export default function SunMap({ minutes }: Props) {
           "fill-extrusion-color": [
             "match", ["get", "source"],
             "manual", "#0d9488",
+            "estimated", "#d6c3a3",
             "osm-height", "#94a3b8",
             "levels", "#a8b5c7",
             "#cbd5e1",
