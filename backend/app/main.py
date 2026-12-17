@@ -1,0 +1,211 @@
+"""SunSlot API: FastAPI on Lambda via Mangum. Stateless: the client passes the previous plan back."""
+from __future__ import annotations
+
+import json
+import os
+import time
+from dataclasses import asdict
+from datetime import date
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from mangum import Mangum
+from pydantic import BaseModel, Field
+
+from common.forecast import fetch_raw, parse_response
+from scheduler.model import DUR, Household, Weights, baseline, diff, load_households, slot_table, solve, stats
+from shadow.availability import best_windows, day_report, load_spots, to_jsonable
+from shadow.geometry import ORIGIN_LAT, ORIGIN_LON, BuildingIndex, load_buildings
+
+DATA = Path(os.environ.get("SUNSLOT_DATA") or Path(__file__).resolve().parents[2] / "data")
+INDEX = BuildingIndex(load_buildings(DATA / "buildings.geojson"))
+SPOTS = load_spots(DATA / "spots.json")
+HOUSEHOLDS = load_households(DATA / "households.json")
+FORECAST_TTL_S = 1800
+
+app = FastAPI(title="SunSlot API", version="0.1")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+_fc: dict = {"t": 0.0, "data": None, "src": ""}
+_rep: dict = {}
+
+
+def get_forecast():
+    """Live Open-Meteo (cached 30 min in memory), falling back to the saved snapshot."""
+    now = time.time()
+    if _fc["data"] is not None and now - _fc["t"] < FORECAST_TTL_S:
+        return _fc["data"], _fc["src"]
+    raw, src = None, ""
+    if os.environ.get("SUNSLOT_OFFLINE") != "1":
+        try:
+            raw, src = fetch_raw(ORIGIN_LAT, ORIGIN_LON, days=5, timeout=8.0), "open-meteo-live"
+        except Exception:
+            raw = None
+    if raw is None:
+        raw, src = json.loads((DATA / "forecast-snapshot.json").read_text()), "snapshot"
+    _fc.update(t=now, data=parse_response(raw), src=src)
+    _rep.clear()
+    return _fc["data"], src
+
+
+def parse_day(s: str) -> date:
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        raise HTTPException(400, "date must be YYYY-MM-DD")
+
+
+def get_report(day: date):
+    fc, src = get_forecast()
+    if not any(h.label.date() == day for h in fc.values()):
+        raise HTTPException(400, f"{day} not covered by forecast ({src}: {min(fc):%Y-%m-%d} to {max(fc):%Y-%m-%d})")
+    key = day.isoformat()
+    if key not in _rep:
+        _rep[key] = day_report(INDEX, SPOTS, fc, day, ORIGIN_LAT, ORIGIN_LON)
+    return _rep[key], src
+
+
+def get_table(day: date):
+    report, src = get_report(day)
+    return slot_table(report, DUR), src
+
+
+def slot_json(k, table) -> dict:
+    return {"spot": k[0], "start": k[1], "end": k[1] + DUR, "quality": round(table.get(tuple(k), 0.0), 3)}
+
+
+def plan_json(plan, table) -> dict:
+    return {
+        "status": plan.status,
+        "solve_s": round(plan.solve_s, 2),
+        "assignments": {h: slot_json(k, table) for h, k in sorted(plan.assign.items())},
+        "unserved": plan.unserved,
+        "stats": stats(plan, table),
+    }
+
+
+class HouseholdIn(BaseModel):
+    id: str
+    avail_start: int = Field(8, ge=0, le=23)
+    avail_end: int = Field(17, ge=1, le=24)
+    past_avg: float | None = Field(None, ge=0, le=1)
+
+
+class Assignment(BaseModel):
+    spot: str
+    start: int
+
+
+class ScheduleReq(BaseModel):
+    date: str
+    households: list[HouseholdIn] | None = None
+    time_limit: float = Field(20.0, ge=0.5, le=25.0)
+
+
+class RescheduleReq(ScheduleReq):
+    prev: dict[str, Assignment]
+    cancelled: list[str] = []
+
+
+def households_of(req: ScheduleReq):
+    if req.households is None:
+        return HOUSEHOLDS
+    return [Household(h.id, h.avail_start, h.avail_end, h.past_avg) for h in req.households]
+
+
+def run_solve(*args, **kwargs):
+    try:
+        return solve(*args, **kwargs)
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "buildings": len(INDEX.buildings), "spots": len(SPOTS), "households": len(HOUSEHOLDS)}
+
+
+@app.get("/api/spots")
+def spots():
+    return [asdict(s) for s in SPOTS]
+
+
+@app.get("/api/forecast")
+def forecast(date_: str = Query(alias="date")):
+    day = parse_day(date_)
+    fc, src = get_forecast()
+    hours = sorted((h for h in fc.values() if h.label.date() == day), key=lambda h: h.label)
+    if not hours:
+        raise HTTPException(400, f"{day} not covered by forecast ({src})")
+    return {"date": day.isoformat(), "source": src, "hours": to_jsonable(hours)}
+
+
+@app.get("/api/availability")
+def availability(
+    date_: str = Query(alias="date"),
+    len_h: int = Query(3, alias="len", ge=1, le=6),
+    top: int = Query(3, ge=1, le=5),
+):
+    day = parse_day(date_)
+    report, src = get_report(day)
+    out = {
+        sid: {
+            "day_score": r["day_score"],
+            "hours": to_jsonable(r["hours"]),
+            "windows": to_jsonable(best_windows(r["hours"], len_h, top)),
+        }
+        for sid, r in report.items()
+    }
+    return {"date": day.isoformat(), "source": src, "spots": out}
+
+
+@app.post("/api/schedule")
+def schedule(req: ScheduleReq):
+    day = parse_day(req.date)
+    table, src = get_table(day)
+    hh = households_of(req)
+    fcfs = baseline(hh, SPOTS, table, DUR, "fcfs")
+    greedy = baseline(hh, SPOTS, table, DUR, "greedy")
+    opt = run_solve(hh, SPOTS, table, DUR, time_limit=req.time_limit)
+    return {
+        "date": day.isoformat(),
+        "source": src,
+        "slots": len(table),
+        "households": len(hh),
+        "baselines": {
+            "fcfs": {"stats": stats(fcfs, table), "unserved": fcfs.unserved},
+            "greedy": {"stats": stats(greedy, table), "unserved": greedy.unserved},
+        },
+        "optimised": plan_json(opt, table),
+    }
+
+
+@app.post("/api/reschedule")
+def reschedule(req: RescheduleReq):
+    day = parse_day(req.date)
+    table, src = get_table(day)
+    cancelled = set(req.cancelled)
+    remaining = [h for h in households_of(req) if h.id not in cancelled]
+    prev = {h: (a.spot, a.start) for h, a in req.prev.items() if h not in cancelled}
+    stable = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=req.time_limit)
+    free = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=req.time_limit, w=Weights(move=0))
+    d = diff(prev, stable.assign, cancelled)
+    d_free = diff(prev, free.assign, cancelled)
+    return {
+        "date": day.isoformat(),
+        "source": src,
+        "cancelled": sorted(cancelled),
+        "plan": plan_json(stable, table),
+        "diff": {
+            "kept": d["kept"],
+            "moved": {h: {"from": slot_json(a, table), "to": slot_json(b, table)} for h, (a, b) in d["moved"].items()},
+            "added": d["added"],
+            "dropped": d["dropped"],
+            "cancelled": d["cancelled"],
+        },
+        "without_move_penalty": {"moved": len(d_free["moved"]), "stats": stats(free, table)},
+    }
+
+
+handler = Mangum(app, lifespan="off")

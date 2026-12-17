@@ -1,0 +1,1202 @@
+[
+ {
+  "id": "H001",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.69
+ },
+ {
+  "id": "H002",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.52
+ },
+ {
+  "id": "H003",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.32
+ },
+ {
+  "id": "H004",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.35
+ },
+ {
+  "id": "H005",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H006",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.68
+ },
+ {
+  "id": "H007",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.54
+ },
+ {
+  "id": "H008",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.82
+ },
+ {
+  "id": "H009",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.37
+ },
+ {
+  "id": "H010",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H011",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.68
+ },
+ {
+  "id": "H012",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.34
+ },
+ {
+  "id": "H013",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.71
+ },
+ {
+  "id": "H014",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.65
+ },
+ {
+  "id": "H015",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.78
+ },
+ {
+  "id": "H016",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.64
+ },
+ {
+  "id": "H017",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H018",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.89
+ },
+ {
+  "id": "H019",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.75
+ },
+ {
+  "id": "H020",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.32
+ },
+ {
+  "id": "H021",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H022",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H023",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H024",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.57
+ },
+ {
+  "id": "H025",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H026",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H027",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H028",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H029",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.53
+ },
+ {
+  "id": "H030",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.58
+ },
+ {
+  "id": "H031",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.34
+ },
+ {
+  "id": "H032",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.45
+ },
+ {
+  "id": "H033",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H034",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.63
+ },
+ {
+  "id": "H035",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H036",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.55
+ },
+ {
+  "id": "H037",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H038",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.41
+ },
+ {
+  "id": "H039",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.59
+ },
+ {
+  "id": "H040",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.3
+ },
+ {
+  "id": "H041",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.64
+ },
+ {
+  "id": "H042",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H043",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H044",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.84
+ },
+ {
+  "id": "H045",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H046",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.54
+ },
+ {
+  "id": "H047",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H048",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.43
+ },
+ {
+  "id": "H049",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.33
+ },
+ {
+  "id": "H050",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.36
+ },
+ {
+  "id": "H051",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.82
+ },
+ {
+  "id": "H052",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.45
+ },
+ {
+  "id": "H053",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.37
+ },
+ {
+  "id": "H054",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H055",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.35
+ },
+ {
+  "id": "H056",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.46
+ },
+ {
+  "id": "H057",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.31
+ },
+ {
+  "id": "H058",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.39
+ },
+ {
+  "id": "H059",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.62
+ },
+ {
+  "id": "H060",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H061",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.52
+ },
+ {
+  "id": "H062",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H063",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H064",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.79
+ },
+ {
+  "id": "H065",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H066",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H067",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.61
+ },
+ {
+  "id": "H068",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.32
+ },
+ {
+  "id": "H069",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.72
+ },
+ {
+  "id": "H070",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.86
+ },
+ {
+  "id": "H071",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H072",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.44
+ },
+ {
+  "id": "H073",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.67
+ },
+ {
+  "id": "H074",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H075",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H076",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.7
+ },
+ {
+  "id": "H077",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H078",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.41
+ },
+ {
+  "id": "H079",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.78
+ },
+ {
+  "id": "H080",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.54
+ },
+ {
+  "id": "H081",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H082",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.39
+ },
+ {
+  "id": "H083",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H084",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H085",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H086",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.38
+ },
+ {
+  "id": "H087",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H088",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.86
+ },
+ {
+  "id": "H089",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H090",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.45
+ },
+ {
+  "id": "H091",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.65
+ },
+ {
+  "id": "H092",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.38
+ },
+ {
+  "id": "H093",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.57
+ },
+ {
+  "id": "H094",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H095",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H096",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.61
+ },
+ {
+  "id": "H097",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.41
+ },
+ {
+  "id": "H098",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H099",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.74
+ },
+ {
+  "id": "H100",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.61
+ },
+ {
+  "id": "H101",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H102",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.45
+ },
+ {
+  "id": "H103",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H104",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.76
+ },
+ {
+  "id": "H105",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.67
+ },
+ {
+  "id": "H106",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.72
+ },
+ {
+  "id": "H107",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.59
+ },
+ {
+  "id": "H108",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H109",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H110",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.87
+ },
+ {
+  "id": "H111",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.37
+ },
+ {
+  "id": "H112",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.44
+ },
+ {
+  "id": "H113",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H114",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H115",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H116",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.83
+ },
+ {
+  "id": "H117",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.87
+ },
+ {
+  "id": "H118",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.89
+ },
+ {
+  "id": "H119",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.56
+ },
+ {
+  "id": "H120",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.42
+ },
+ {
+  "id": "H121",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H122",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.56
+ },
+ {
+  "id": "H123",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.67
+ },
+ {
+  "id": "H124",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.89
+ },
+ {
+  "id": "H125",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H126",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.32
+ },
+ {
+  "id": "H127",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.38
+ },
+ {
+  "id": "H128",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H129",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.39
+ },
+ {
+  "id": "H130",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.72
+ },
+ {
+  "id": "H131",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.71
+ },
+ {
+  "id": "H132",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.86
+ },
+ {
+  "id": "H133",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H134",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H135",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H136",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.63
+ },
+ {
+  "id": "H137",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.38
+ },
+ {
+  "id": "H138",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.37
+ },
+ {
+  "id": "H139",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.42
+ },
+ {
+  "id": "H140",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.76
+ },
+ {
+  "id": "H141",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.41
+ },
+ {
+  "id": "H142",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.45
+ },
+ {
+  "id": "H143",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H144",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.58
+ },
+ {
+  "id": "H145",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.79
+ },
+ {
+  "id": "H146",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.8
+ },
+ {
+  "id": "H147",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.71
+ },
+ {
+  "id": "H148",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.8
+ },
+ {
+  "id": "H149",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H150",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.33
+ },
+ {
+  "id": "H151",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.74
+ },
+ {
+  "id": "H152",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.35
+ },
+ {
+  "id": "H153",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H154",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.45
+ },
+ {
+  "id": "H155",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.39
+ },
+ {
+  "id": "H156",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.88
+ },
+ {
+  "id": "H157",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.45
+ },
+ {
+  "id": "H158",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.51
+ },
+ {
+  "id": "H159",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.58
+ },
+ {
+  "id": "H160",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.6
+ },
+ {
+  "id": "H161",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.35
+ },
+ {
+  "id": "H162",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.31
+ },
+ {
+  "id": "H163",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.65
+ },
+ {
+  "id": "H164",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H165",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H166",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.5
+ },
+ {
+  "id": "H167",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.73
+ },
+ {
+  "id": "H168",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.8
+ },
+ {
+  "id": "H169",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H170",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H171",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.6
+ },
+ {
+  "id": "H172",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H173",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": 0.84
+ },
+ {
+  "id": "H174",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H175",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.38
+ },
+ {
+  "id": "H176",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.8
+ },
+ {
+  "id": "H177",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H178",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H179",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.78
+ },
+ {
+  "id": "H180",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.62
+ },
+ {
+  "id": "H181",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.74
+ },
+ {
+  "id": "H182",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.46
+ },
+ {
+  "id": "H183",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.74
+ },
+ {
+  "id": "H184",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.53
+ },
+ {
+  "id": "H185",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": null
+ },
+ {
+  "id": "H186",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H187",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": 0.39
+ },
+ {
+  "id": "H188",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H189",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.31
+ },
+ {
+  "id": "H190",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.7
+ },
+ {
+  "id": "H191",
+  "avail_start": 12,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H192",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.58
+ },
+ {
+  "id": "H193",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.84
+ },
+ {
+  "id": "H194",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ },
+ {
+  "id": "H195",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.58
+ },
+ {
+  "id": "H196",
+  "avail_start": 10,
+  "avail_end": 15,
+  "past_avg": null
+ },
+ {
+  "id": "H197",
+  "avail_start": 8,
+  "avail_end": 13,
+  "past_avg": 0.43
+ },
+ {
+  "id": "H198",
+  "avail_start": 14,
+  "avail_end": 17,
+  "past_avg": 0.65
+ },
+ {
+  "id": "H199",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": 0.87
+ },
+ {
+  "id": "H200",
+  "avail_start": 8,
+  "avail_end": 17,
+  "past_avg": null
+ }
+]

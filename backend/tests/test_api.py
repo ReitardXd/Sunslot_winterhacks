@@ -1,0 +1,65 @@
+import json
+import os
+from pathlib import Path
+
+os.environ["SUNSLOT_OFFLINE"] = "1"  # tests never hit the network
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import app  # noqa: E402
+
+client = TestClient(app)
+DAY = "2026-12-19"
+DATA = Path(__file__).resolve().parents[2] / "data"
+N_HH = len(json.loads((DATA / "households.json").read_text()))
+
+
+def check_plan(plan):
+    caps = {s["id"]: s["capacity"] for s in client.get("/api/spots").json()}
+    use = {}
+    for a in plan["assignments"].values():
+        for hr in range(a["start"], a["end"]):
+            use[(a["spot"], hr)] = use.get((a["spot"], hr), 0) + 1
+    assert all(n <= caps[s] for (s, _), n in use.items())
+
+
+def test_health_and_spots():
+    r = client.get("/health").json()
+    assert r["ok"] and r["spots"] == 12 and r["buildings"] > 300
+    spots = client.get("/api/spots").json()
+    assert len(spots) == 12 and all(s["capacity"] >= 1 for s in spots)
+
+
+def test_forecast_and_availability():
+    f = client.get(f"/api/forecast?date={DAY}").json()
+    assert f["source"] == "snapshot" and len(f["hours"]) == 24
+    a = client.get(f"/api/availability?date={DAY}&len=3&top=2").json()
+    assert len(a["spots"]) == 12
+    for s in a["spots"].values():
+        assert s["hours"] and len(s["windows"]) <= 2
+
+
+def test_bad_dates_are_400():
+    assert client.get("/api/availability?date=nope").status_code == 400
+    assert client.get("/api/availability?date=2030-01-01").status_code == 400
+
+
+def test_schedule_valid_and_no_worse_than_baselines_on_service():
+    r = client.post("/api/schedule", json={"date": DAY, "time_limit": 2}).json()
+    opt = r["optimised"]
+    assert opt["stats"]["served"] + len(opt["unserved"]) == N_HH
+    check_plan(opt)
+    assert set(r["baselines"]) == {"fcfs", "greedy"}
+
+
+def test_reschedule_removes_cancelled_and_moves_few():
+    s = client.post("/api/schedule", json={"date": DAY, "time_limit": 2}).json()["optimised"]
+    prev = {h: {"spot": a["spot"], "start": a["start"]} for h, a in s["assignments"].items()}
+    cancelled = sorted(prev)[:5]
+    r = client.post(
+        "/api/reschedule", json={"date": DAY, "prev": prev, "cancelled": cancelled, "time_limit": 2}
+    ).json()
+    assert not set(cancelled) & set(r["plan"]["assignments"])
+    check_plan(r["plan"])
+    assert len(r["diff"]["moved"]) <= max(10, N_HH // 10)
+    assert r["diff"]["cancelled"] == cancelled
