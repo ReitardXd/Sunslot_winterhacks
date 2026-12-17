@@ -102,10 +102,10 @@ for (const el of elements) {
 
   const t = el.tags ?? {};
   let height, source;
-  if (t.height && !isNaN(parseFloat(t.height))) {
+  if (t.height && parseFloat(t.height) > 0) {
     height = parseFloat(t.height);
     source = "osm-height";
-  } else if (t["building:levels"] && !isNaN(parseFloat(t["building:levels"]))) {
+  } else if (t["building:levels"] && parseFloat(t["building:levels"]) > 0) {
     height = parseFloat(t["building:levels"]) * 3;
     source = "levels";
   } else {

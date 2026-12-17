@@ -39,7 +39,8 @@ const hist = new Map();
 for (const f of fc.features) {
   const p = f.properties;
   // Only estimate buildings with no real height info. Never touch manual / osm-height / levels.
-  if (p.source !== "default" && p.source !== "estimated") continue;
+  if (p.source === "manual") continue;
+  if (p.source !== "default" && p.source !== "estimated" && p.height >= 3) continue;
   const area = areaM2(f.geometry.coordinates[0]);
   const base = BINS.find(([max]) => area < max)[1];
   const height = Math.max(3, base + (JITTER ? jitter(p.id) : 0));
