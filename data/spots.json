@@ -1,0 +1,110 @@
+[
+  {
+    "id": "S01",
+    "building_id": 1236885284,
+    "lon": 80.247264,
+    "lat": 12.9729744,
+    "height": 9.0,
+    "capacity": 6,
+    "sun_hours_dec18": 9.5
+  },
+  {
+    "id": "S02",
+    "building_id": 1236885294,
+    "lon": 80.2472033,
+    "lat": 12.9733709,
+    "height": 6.0,
+    "capacity": 2,
+    "sun_hours_dec18": 5.75
+  },
+  {
+    "id": "S03",
+    "building_id": 1236885327,
+    "lon": 80.2471553,
+    "lat": 12.9742636,
+    "height": 15.0,
+    "capacity": 6,
+    "sun_hours_dec18": 10.75
+  },
+  {
+    "id": "S04",
+    "building_id": 354751096,
+    "lon": 80.2460885,
+    "lat": 12.975351,
+    "height": 9.0,
+    "capacity": 6,
+    "sun_hours_dec18": 8.25
+  },
+  {
+    "id": "S05",
+    "building_id": 354751270,
+    "lon": 80.2471797,
+    "lat": 12.9750034,
+    "height": 12.0,
+    "capacity": 6,
+    "sun_hours_dec18": 10.5
+  },
+  {
+    "id": "S06",
+    "building_id": 354818706,
+    "lon": 80.247077,
+    "lat": 12.9737045,
+    "height": 12.0,
+    "capacity": 6,
+    "sun_hours_dec18": 10.75
+  },
+  {
+    "id": "S07",
+    "building_id": 354819211,
+    "lon": 80.2461927,
+    "lat": 12.9733793,
+    "height": 9.0,
+    "capacity": 3,
+    "sun_hours_dec18": 10.75
+  },
+  {
+    "id": "S08",
+    "building_id": 354819649,
+    "lon": 80.2450182,
+    "lat": 12.9722127,
+    "height": 9.0,
+    "capacity": 5,
+    "sun_hours_dec18": 10.75
+  },
+  {
+    "id": "S09",
+    "building_id": 354819697,
+    "lon": 80.2444374,
+    "lat": 12.9727362,
+    "height": 6.0,
+    "capacity": 2,
+    "sun_hours_dec18": 9.75
+  },
+  {
+    "id": "S10",
+    "building_id": 355954702,
+    "lon": 80.2479737,
+    "lat": 12.9727482,
+    "height": 12.0,
+    "capacity": 5,
+    "sun_hours_dec18": 10.5
+  },
+  {
+    "id": "S11",
+    "building_id": 369674320,
+    "lon": 80.2458814,
+    "lat": 12.9715459,
+    "height": 9.0,
+    "capacity": 5,
+    "sun_hours_dec18": 10.0
+  },
+  {
+    "id": "S12",
+    "building_id": 580573062,
+    "lon": 80.2479319,
+    "lat": 12.9749306,
+    "height": 12.0,
+    "capacity": 6,
+    "sun_hours_dec18": 10.75
+  }
+]

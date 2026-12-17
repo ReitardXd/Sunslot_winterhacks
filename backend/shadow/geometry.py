@@ -40,6 +40,7 @@ class Spot:
     lon: float
     lat: float
     height: float  # metres above ground (rooftop = building height)
+    capacity: int = 1  # households per slot
 
 
 class BuildingIndex:
