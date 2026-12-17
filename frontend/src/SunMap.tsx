@@ -1,5 +1,12 @@
 import { useEffect, useRef } from "react";
-import { LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
+import {
+  LngLatBounds,
+  Map as MapLibreMap,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+  type GeoJSONSource,
+} from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection, Polygon } from "geojson";
@@ -7,6 +14,9 @@ import type { FeatureCollection, Polygon } from "geojson";
 setWorkerUrl(workerUrl);
 
 type Props = { minutes: number };
+type ShadowData = { date: string; step_min: number; steps: Record<string, FeatureCollection> };
+
+const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 function getBounds(fc: FeatureCollection<Polygon>): LngLatBounds {
   const b = new LngLatBounds();
@@ -14,25 +24,33 @@ function getBounds(fc: FeatureCollection<Polygon>): LngLatBounds {
   return b;
 }
 
-async function loadBuildings(): Promise<FeatureCollection<Polygon> | null> {
+async function loadJson<T>(url: string): Promise<T | null> {
   try {
-    const res = await fetch("/data/buildings.geojson");
+    const res = await fetch(url);
     const type = res.headers.get("content-type") ?? "";
     // Vite dev serves index.html (200) for missing files, so check content type too.
     if (!res.ok || type.includes("text/html")) {
-      console.warn("buildings.geojson missing: run scripts/fetch-buildings.mjs");
+      console.warn(`${url} missing`);
       return null;
     }
-    return (await res.json()) as FeatureCollection<Polygon>;
+    return (await res.json()) as T;
   } catch (e) {
-    console.warn("failed to load buildings.geojson", e);
+    console.warn(`failed to load ${url}`, e);
     return null;
   }
+}
+
+function applyShadows(map: MapLibreMap, data: ShadowData | null, minutes: number) {
+  const src = map.getSource("shadows") as GeoJSONSource | undefined;
+  if (!src) return;
+  src.setData(data?.steps[String(minutes)] ?? EMPTY);
 }
 
 export default function SunMap({ minutes }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const shadowsRef = useRef<ShadowData | null>(null);
+  const minutesRef = useRef(minutes);
 
   useEffect(() => {
     if (!container.current) return;
@@ -51,9 +69,10 @@ export default function SunMap({ minutes }: Props) {
     map.addControl(new NavigationControl({ visualizePitch: true }), "top-right");
 
     map.on("load", async () => {
-      const fc = await loadBuildings();
+      const fc = await loadJson<FeatureCollection<Polygon>>("/data/buildings.geojson");
       if (cancelled || !fc) return; // unmounted (StrictMode) or no data
 
+      map.addSource("shadows", { type: "geojson", data: EMPTY });
       map.addSource("buildings", { type: "geojson", data: fc });
       map.addLayer({
         id: "buildings-3d",
@@ -74,6 +93,16 @@ export default function SunMap({ minutes }: Props) {
           ],
         },
       });
+      // ground shadows sit under the extruded buildings
+      map.addLayer(
+        {
+          id: "shadows-ground",
+          type: "fill",
+          source: "shadows",
+          paint: { "fill-color": "#0f172a", "fill-opacity": 0.38 },
+        },
+        "buildings-3d"
+      );
 
       // Click a building to see its id/height/source (copy the id into data/height-overrides.json).
       map.on("click", "buildings-3d", (e) => {
@@ -89,6 +118,11 @@ export default function SunMap({ minutes }: Props) {
       map.on("mouseleave", "buildings-3d", () => (map.getCanvas().style.cursor = ""));
 
       if (fc.features.length) map.fitBounds(getBounds(fc), { padding: 60, duration: 0 });
+
+      const sh = await loadJson<ShadowData>("/data/shadows.json");
+      if (cancelled) return;
+      shadowsRef.current = sh;
+      applyShadows(map, sh, minutesRef.current);
     });
 
     return () => {
@@ -98,18 +132,11 @@ export default function SunMap({ minutes }: Props) {
     };
   }, []);
 
-  // Placeholder: swing MapLibre's light with the time slider (real shadows come from the backend).
+  // Slider -> swap in the precomputed shadow set for that 15-min step.
   useEffect(() => {
+    minutesRef.current = minutes;
     const map = mapRef.current;
-    if (!map) return;
-    const apply = () => {
-      const t = (minutes - 6 * 60) / (12 * 60);
-      const azimuth = 90 + t * 180;
-      const polar = 90 - Math.sin(Math.PI * Math.min(Math.max(t, 0), 1)) * 70;
-      map.setLight({ anchor: "map", position: [1.5, azimuth, polar], intensity: 0.5 });
-    };
-    if (map.isStyleLoaded()) apply();
-    else map.once("load", apply);
+    if (map) applyShadows(map, shadowsRef.current, minutes);
   }, [minutes]);
 
   return <div ref={container} className="h-full w-full" />;
