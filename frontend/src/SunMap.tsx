@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { LngLatBounds, Map as MapLibreMap, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import { LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
+import type { FeatureCollection, Polygon } from "geojson";
 
 setWorkerUrl(workerUrl);
-import type { FeatureCollection, Polygon } from "geojson";
 
 type Props = { minutes: number };
 
@@ -66,12 +66,26 @@ export default function SunMap({ minutes }: Props) {
           // colour by height source so patchy data is visible while hand-checking
           "fill-extrusion-color": [
             "match", ["get", "source"],
+            "manual", "#0d9488",
             "osm-height", "#94a3b8",
             "levels", "#a8b5c7",
             "#cbd5e1",
           ],
         },
       });
+
+      // Click a building to see its id/height/source (copy the id into data/height-overrides.json).
+      map.on("click", "buildings-3d", (e) => {
+        const p = e.features?.[0]?.properties;
+        if (!p) return;
+        console.log(`"${p.id}": ${p.height},`);
+        new Popup({ closeButton: false })
+          .setLngLat(e.lngLat)
+          .setText(`id ${p.id} | ${p.height} m | ${p.source}`)
+          .addTo(map);
+      });
+      map.on("mouseenter", "buildings-3d", () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", "buildings-3d", () => (map.getCanvas().style.cursor = ""));
 
       if (fc.features.length) map.fitBounds(getBounds(fc), { padding: 60, duration: 0 });
     });
