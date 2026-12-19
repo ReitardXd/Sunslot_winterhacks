@@ -63,3 +63,36 @@ def test_reschedule_removes_cancelled_and_moves_few():
     check_plan(r["plan"])
     assert len(r["diff"]["moved"]) <= max(10, N_HH // 10)
     assert r["diff"]["cancelled"] == cancelled
+
+
+def test_duplicate_household_ids_are_422():
+    hh = [{"id": "A"}, {"id": "B"}, {"id": "A"}]
+    r = client.post("/api/schedule", json={"date": DAY, "households": hh, "time_limit": 1})
+    assert r.status_code == 422 and "duplicate" in r.text
+
+
+def test_inverted_or_empty_window_is_422():
+    for start, end in [(15, 9), (12, 12)]:
+        hh = [{"id": "A", "avail_start": start, "avail_end": end}]
+        r = client.post("/api/schedule", json={"date": DAY, "households": hh, "time_limit": 1})
+        assert r.status_code == 422, (start, end)
+
+
+def test_empty_blank_or_oversized_household_lists_are_422():
+    for hh in ([], [{"id": ""}], [{"id": f"H{i}"} for i in range(501)]):
+        r = client.post("/api/schedule", json={"date": DAY, "households": hh, "time_limit": 1})
+        assert r.status_code == 422, len(hh)
+
+
+def test_valid_custom_households_still_schedule():
+    hh = [{"id": f"C{i}", "avail_start": 9, "avail_end": 15} for i in range(20)]
+    r = client.post("/api/schedule", json={"date": DAY, "households": hh, "time_limit": 1})
+    assert r.status_code == 200
+    plan = r.json()["optimised"]
+    assert len(plan["assignments"]) + len(plan["unserved"]) == 20
+    check_plan(plan)
+
+
+def test_cancelling_unknown_household_is_400():
+    r = client.post("/api/reschedule", json={"date": DAY, "prev": {}, "cancelled": ["NOPE"], "time_limit": 1})
+    assert r.status_code == 400 and "NOPE" in r.text
