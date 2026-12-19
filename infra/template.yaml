@@ -2,6 +2,12 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: SunSlot API (FastAPI + Mangum on a Lambda container image behind an HTTP API, plans in DynamoDB)
 
+Parameters:
+  AllowedOrigins:
+    Type: String
+    Default: http://localhost:5173
+    Description: Comma-separated browser origins allowed by CORS. Set this to the hosted frontend's address.
+
 Globals:
   Function:
     Timeout: 29        # HTTP API hard limit is 30 s
@@ -32,6 +38,7 @@ Resources:
         Variables:
           SUNSLOT_DATA: /var/task/data
           SUNSLOT_TABLE: !Ref PlansTable
+          SUNSLOT_CORS_ORIGINS: !Ref AllowedOrigins
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref PlansTable
@@ -50,6 +57,13 @@ Resources:
       Dockerfile: backend/Dockerfile
       DockerContext: ..
       DockerTag: v1
+
+  # Without this, Lambda creates its log group on first run with logs kept forever.
+  SunSlotApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${SunSlotApi}
+      RetentionInDays: 14
 
 Outputs:
   ApiUrl:

@@ -8,7 +8,8 @@ See ../README.md for the full project overview and ../instructions.md for
 setup gotchas, known issues and the improvement backlog.
 
 THIS FOLDER (assets/)
-  architecture.png    proposed AWS architecture diagram
+  architecture.png    TARGET AWS architecture (much of it is roadmap; see the
+                      "built today" table in ../README.md)
   banner.png          social-preview banner (also used by the README)
   Early_project.png   early screenshot (3D buildings only)
   readme.txt          this file: what the project is and how it is built
@@ -67,7 +68,10 @@ backend/ (Python) and infra/ (SAM).
   RUNTIME BACKEND  (backend/app/main.py, FastAPI + Mangum)
   --------------------------------------------------------
   Request flow:
+    GET /                       -> API name and links
     GET /health                 -> index/spot/household counts + store kind
+                                   (503 if DynamoDB is configured but unavailable)
+    GET /api/dates              -> dates with forecast data, from today (IST) on
     GET /api/spots              -> spots from data/spots.json
     GET /api/forecast?date=...  -> UTC->IST parsed hourly forecast
     GET /api/availability?date  -> per-spot hourly scores + best windows
@@ -173,7 +177,7 @@ SETUP ON LINUX / MACOS
     python -m venv .venv
     source .venv/bin/activate
     pip install -r requirements-lambda.txt pytest httpx uvicorn
-    python -m pytest -q                 # expect 41 passed
+    python -m pytest -q                 # expect 67 passed
     python -m shadow.demo
     python -m scheduler.demo --date 2026-12-19 --time 8
   Frontend (second terminal):
@@ -195,7 +199,7 @@ SETUP ON WINDOWS (PowerShell)
     py -3.12 -m venv .venv
     .venv\Scripts\Activate.ps1
     pip install -r requirements-lambda.txt pytest httpx uvicorn
-    python -m pytest -q                 (expect 41 passed)
+    python -m pytest -q                 (expect 67 passed)
     python -m shadow.demo
     python -m scheduler.demo --date 2026-12-19 --time 8
     If activation is blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
@@ -248,8 +252,7 @@ STATUS & KNOWN ISSUES (keep this section updated)
             favicon/app icons/social preview/metadata, README + instructions.
   not yet:  authentication/Cognito, AWS deployment, AWS Amplify hosting,
             plan history UI, CI. See ../instructions.md for the full backlog
-            and known failure modes (notably CP-SAT UNKNOWN at 2 s test limit
-            on loaded CPUs, and tracked __pycache__ files).
+            and known failure modes.
 
 
 DEPLOY TO AWS (needs your credentials; do not commit them)

@@ -90,3 +90,30 @@ def test_real_data_loads():
     bs = load_buildings(DATA)
     assert len(bs) > 300
     assert all(b.height >= 3 and not b.polygon.is_empty for b in bs)
+
+
+def test_load_buildings_handles_multipolygons_and_courtyards(tmp_path):
+    import json
+
+    from shadow.geometry import ORIGIN_LAT, ORIGIN_LON
+
+    d = 0.0005  # about 50 m
+
+    def sq(x0, y0, s):
+        return [[ORIGIN_LON + x0, ORIGIN_LAT + y0], [ORIGIN_LON + x0 + s, ORIGIN_LAT + y0],
+                [ORIGIN_LON + x0 + s, ORIGIN_LAT + y0 + s], [ORIGIN_LON + x0, ORIGIN_LAT + y0 + s],
+                [ORIGIN_LON + x0, ORIGIN_LAT + y0]]
+
+    courtyard = {"type": "Polygon", "coordinates": [sq(0, 0, d), sq(d / 4, d / 4, d / 2)]}
+    two_blocks = {"type": "MultiPolygon", "coordinates": [[sq(2 * d, 0, d / 2)], [sq(3 * d, 0, d / 2)]]}
+    fc = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": g, "properties": {"id": i, "height": 10}}
+        for i, g in enumerate([courtyard, two_blocks])
+    ]}
+    path = tmp_path / "b.geojson"
+    path.write_text(json.dumps(fc))
+    bs = load_buildings(path)
+    assert [b.id for b in bs] == [0, 1, 1]  # the MultiPolygon is no longer dropped or crashed on
+    outer = bs[0].polygon
+    assert len(outer.interiors) == 1  # the courtyard is kept, not filled in
+    assert outer.area < 0.8 * (outer.exterior.length / 4) ** 2

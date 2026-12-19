@@ -32,7 +32,16 @@ STORE = make_store()
 FORECAST_TTL_S = 1800
 
 app = FastAPI(title="SunSlot API", version="0.2")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Comma-separated origins allowed to call the API from a browser. Defaults to the local Vite dev and
+# preview servers; set SUNSLOT_CORS_ORIGINS to the hosted frontend's address when deploying.
+CORS_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "SUNSLOT_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+    ).split(",")
+    if o.strip()
+]
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["content-type"])
 
 FORECAST_RETRY_S = 120  # after a failed live fetch, try again soon instead of serving the snapshot for 30 min
 LIVE, SNAPSHOT = "open-meteo-live", "snapshot"
@@ -204,6 +213,11 @@ def run_solve(*args, **kwargs):
         return solve(*args, **kwargs)
     except RuntimeError as e:
         raise HTTPException(500, str(e))
+
+
+@app.get("/")
+def root():
+    return {"name": "SunSlot API", "health": "/health", "docs": "/docs"}
 
 
 @app.get("/health")

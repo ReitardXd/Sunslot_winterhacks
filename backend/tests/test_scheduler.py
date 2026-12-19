@@ -79,8 +79,8 @@ def _force_no_solution(monkeypatch):
     import scheduler.model as model
 
     class TimedOut(cp_model.CpSolver):
-        def Solve(self, *a, **k):
-            super().Solve(*a, **k)  # run for real so WallTime() works, then report a timeout
+        def solve(self, *a, **k):
+            super().solve(*a, **k)  # run for real so wall_time works, then report a timeout
             return cp_model.UNKNOWN
 
     monkeypatch.setattr(model.cp_model, "CpSolver", TimedOut)

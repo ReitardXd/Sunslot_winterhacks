@@ -34,9 +34,7 @@ cd Sunslot_winterhacks
 cd backend
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements-lambda.txt pytest httpx uvicorn
-# If those unpinned installs fail, use the full freeze instead:
-#   pip install -r requirements.txt && pip install uvicorn
+pip install -r requirements-lambda.txt pytest httpx uvicorn   # pinned for Python 3.12
 python -m pytest -q
 
 # Frontend (new terminal, from repo root)
@@ -98,7 +96,7 @@ Run all of these from the repo root:
 
 ```bash
 # Backend (activate backend/.venv first)
-cd backend && python -m pytest -q          # expect: 41 passed (~20 s)
+cd backend && python -m pytest -q          # expect: 67 passed (~35 s)
 
 # Frontend
 cd frontend
@@ -109,10 +107,10 @@ npm run build                              # expect exit 0 (large-chunk warning 
 
 Known-good baseline as of the last verified run:
 
-- `pytest -q` → **41 passed** (the old `assets/readme.txt` said ~37; it is 41
-  now: `test_api.py` 5, `test_api_store.py` 3, `test_availability.py` 6,
-  `test_forecast.py` 2, `test_geometry.py` 11, `test_scheduler.py` 8,
-  `test_store.py` 1, `test_sun.py` 5).
+- `pytest -q` → **67 passed**: `test_api.py` 11, `test_api_store.py` 3,
+  `test_availability.py` 7, `test_forecast.py` 2, `test_forecast_api.py` 8,
+  `test_geometry.py` 12, `test_plans.py` 8, `test_scheduler.py` 10,
+  `test_store.py` 1, `test_sun.py` 5.
 - `npx tsc -b` → exit 0.
 - `npm run lint` → exit 0, no warnings.
 - `npm run build` → exit 0; `dist/` contains `favicon.svg`,
@@ -187,41 +185,36 @@ then propose a minimal fix, then implement and verify.
 These are real observations from developing and testing this repo. Fixing them
 is fair game (see backlog below), but understand them first.
 
-### 5.1 CP-SAT `UNKNOWN` under load (API tests can fail intermittently)
+### 5.1 CP-SAT `UNKNOWN` under load (fixed)
 
-- **Symptom:** `test_api.py` / `test_api_store.py` fail, or an API call returns
-  HTTP 500 `{"detail":"CP-SAT status UNKNOWN"}`. `python -m pytest -q` was
-  observed to fail 2 tests under CPU load even though all logic is correct.
-- **Cause:** tests post `"time_limit": 2`. With 200 households and ~132 usable
-  slots, CP-SAT can fail to find any feasible solution within 2 s on a busy
-  machine (warm-start hint still takes time to validate). Longer limits (4–8 s)
-  reliably return `FEASIBLE`. `solve()` raises `RuntimeError("CP-SAT status
-  UNKNOWN")` for anything other than `OPTIMAL`/`FEASIBLE`.
-- **Workarounds:** run tests on an idle machine / close other heavy jobs; the
-  suite currently passes in ~20 s. **A proper fix is a backlog item** (raise
-  test time limit, or fall back to the greedy/previous plan on `UNKNOWN`, or
-  return a clear 503 rather than 500).
-- **Do not** just delete the failing assertions. If you change time limits or
-  solver fallback, explain the change.
+- **Was:** with `"time_limit": 2`, CP-SAT could stop with `UNKNOWN` on a busy
+  machine, `solve()` raised, and the API returned 500. Four API tests failed
+  on a fresh clone.
+- **Now:** `solve()` returns the warm-start plan (greedy, or the previous plan
+  when rescheduling) with status `FALLBACK`, after re-checking capacity.
+  `tests/test_scheduler.py` forces this path. If you change time limits or the
+  fallback, explain the change, and do not delete assertions.
 
 ### 5.2 Forecast date coverage
 
 - Committed `data/forecast-snapshot.json` covers **2026-12-17 00:00 through
   2026-12-19 23:00 IST only**.
-- In offline mode any other date returns HTTP 400 (`date not covered by
-  forecast`). The frontend date picker still offers `2026-12-20`, so selecting
-  it offline shows a red error card. With live network, `get_forecast()` fetches
-  5 days and 2026-12-20 works.
-- Tests avoid this by using `2026-12-19` (and the "no plan" 400 test uses
-  `2026-12-20`, which still returns 400 as expected).
+- Live and snapshot data are merged hour by hour: live wins where it has data,
+  the snapshot fills the rest. A malformed live response falls back to the
+  snapshot, and a failed fetch is retried after 2 minutes (not 30).
+- `GET /api/dates` lists the dates with forecast data from today (IST) on, and
+  the frontend builds its date buttons from it. Offline, any other date still
+  returns HTTP 400.
+- Tests use `2026-12-19`; `tests/test_forecast_api.py` fakes live responses.
 - To test another day offline, save a fresh snapshot (for example
-  `python -m shadow.recommend --save data/forecast-snapshot.json`) or fix the
-  UI date list.
+  `python -m shadow.recommend --save data/forecast-snapshot.json`).
 
 ### 5.3 Local server dependencies are not in the requirement files
 
-- `requirements-lambda.txt` contains only `fastapi`, `mangum`, `shapely`,
-  `ortools` (all unpinned).
+- `requirements-lambda.txt` pins exact versions of `fastapi`, `mangum`,
+  `shapely`, `ortools` and their dependencies, resolved on Python 3.12 (the
+  Lambda runtime). To upgrade, change a direct pin in a clean 3.12 venv, run
+  the tests, then re-freeze.
 - `requirements.txt` is a **full freeze** from a local Python 3.14 environment;
   it has `pytest`/`httpx` but **no `uvicorn` and no `boto3`**.
 - `uvicorn` is required to run `uvicorn app.main:app` locally. Install it
@@ -231,19 +224,14 @@ is fair game (see backlog below), but understand them first.
   Install `boto3` locally if testing the DynamoDB path (or leave
   `SUNSLOT_TABLE` unset to use `MemoryStore`).
 - If `DynamoStore` initialisation fails, `make_store()` prints a warning and
-  silently falls back to memory — `/health` will show `"store":"memory"`. Check
-  the log if you expect DynamoDB.
+  falls back to memory. `/health` then returns **503** when `SUNSLOT_TABLE` is
+  set, and a failed save is reported as `stored: false` with a `warning`.
 
-### 5.4 Tracked Python bytecode / no root `.gitignore`
+### 5.4 Tracked Python bytecode (fixed)
 
-- `git ls-files` includes **25 `__pycache__/*.pyc` files** and
-  `backend/app/__pycache__/...` was even updated in feature commits. There is
-  no repository-root `.gitignore` (only `frontend/.gitignore`).
-- This bloats diffs, can ship stale bytecode compiled for another Python
-  version, and makes working trees dirty.
-- Intended fix (see backlog): add a root `.gitignore` covering `__pycache__/`,
-  `*.pyc`, `.venv/`, `.pytest_cache/`, `.env`, `node_modules/`, `dist/`, and
-  untrack the pyc files with `git rm -r --cached '**/__pycache__'`.
+- A root `.gitignore` now covers `__pycache__/`, `*.pyc`, `.venv/`,
+  `.pytest_cache/`, `.env`, `node_modules/` and `dist/`, and the 25 tracked
+  `.pyc` files were removed from git.
 
 ### 5.5 Data file duplication and shadow regeneration
 
@@ -267,8 +255,9 @@ is fair game (see backlog below), but understand them first.
 
 - `schedule` default `time_limit` is 15 s (max 20), plus up to 8 s for a live
   Open-Meteo fetch on a cold cache.
-- `reschedule` runs two solves sequentially (default 8 s + `min(time_limit, 5)`
-  s) after the forecast lookup.
+- `reschedule` runs its two solves side by side with the same limit (default
+  8 s, max 10), so it takes about `time_limit` after the forecast lookup.
+- Requests are capped at 500 households.
 - SAM sets Lambda timeout to 29 s (HTTP API integration limit is 30 s). A cold
   start + slow forecast + default solves can approach that limit. Keep the
   Lambda warm before judging and consider reusing the forecast cache.
@@ -280,8 +269,9 @@ is fair game (see backlog below), but understand them first.
 - `api.ts` reads `VITE_API_URL` at **build time** and defaults to
   `http://localhost:8000`. A deployed build without `VITE_API_URL` will try to
   call the visitor's localhost.
-- CORS is wide open (`allow_origins=["*"]`). Fine for a demo; tighten for any
-  real deployment.
+- CORS only allows the origins in `SUNSLOT_CORS_ORIGINS` (default: local Vite
+  dev and preview servers). On AWS, set the SAM parameter `AllowedOrigins` to
+  the hosted frontend's address.
 - `npm run build` emits a >500 kB chunk warning (MapLibre bundle ~1.3 MB JS);
   not an error. A Vite/Rolldown note about dynamic import appears in output.
 - `npm run lint` runs `oxlint`; there is no Prettier/ESLint configured. Keep
@@ -302,7 +292,7 @@ fixed by the time you clone.
 
 ### High priority (correctness / developer experience)
 
-1. **Make solver failures graceful and deterministic.**
+1. ~~**Make solver failures graceful and deterministic.**~~ Done: `FALLBACK` plan.
    - Raise `time_limit` used by tests (`2` → `4`–`6`) or make it configurable
      via an env var, and re-baseline test runtime.
    - In `run_solve`, handle `UNKNOWN` by falling back to a known feasible plan
@@ -310,12 +300,12 @@ fixed by the time you clone.
      a clear 503 instead of 500.
    - Consider setting `solver.parameters.num_workers = 1` in tests for
      reproducibility while keeping 4+ in production.
-2. **Add a root `.gitignore` and untrack generated files** (`__pycache__`,
+2. ~~**Add a root `.gitignore` and untrack generated files**~~ Done. (`__pycache__`,
    `*.pyc`, `.pytest_cache/`, `.venv/`, `node_modules/`, `dist/`, `.env`).
-3. **Pin `requirements-lambda.txt`** to tested versions (matching the frozen
+3. ~~**Pin `requirements-lambda.txt`**~~ Done (Python 3.12; `boto3` comes from the Lambda base image). Pin to tested versions (matching the frozen
    environment used for deployment) and decide whether to add `boto3`
    explicitly. Document which Python version the pins target.
-4. **Fix offline date coverage mismatch**: the UI lists `2026-12-20` but the
+4. ~~**Fix offline date coverage mismatch**~~ Done: `/api/dates`. the UI lists `2026-12-20` but the
    snapshot ends `2026-12-19`. Either limit the offline date list, add another
    snapshot, or derive dates from `/api/forecast`/`/api/availability` coverage.
 5. **CI (GitHub Actions)**: run backend `pytest -q` and frontend
@@ -337,7 +327,7 @@ fixed by the time you clone.
    shows the current version number. Add a history list and/or an endpoint to
    fetch a specific version's assignments (DynamoDB items already store
    `assignments`; `history()` omits them).
-9. **Tighten security/ops**: restrict CORS to known origins, add minimal auth
+9. **Tighten security/ops** (CORS, input validation and 14-day log retention are done): add minimal auth
    or a demo token, add rate limiting / request validation for custom
    households, enable DynamoDB point-in-time recovery/encryption or TTL for old
    plan versions, add structured logging and basic metrics.
