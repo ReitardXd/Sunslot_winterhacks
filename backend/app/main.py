@@ -11,7 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from common.forecast import fetch_raw, parse_response
 from scheduler.model import DUR, Household, Weights, baseline, diff, load_households, slot_table, solve, stats
@@ -96,11 +96,20 @@ def save_plan(day: date, assign: dict, note: str):
         return None
 
 
+MAX_HOUSEHOLDS = 500  # the demo has 200; much larger payloads can outrun the Lambda timeout
+
+
 class HouseholdIn(BaseModel):
-    id: str
+    id: str = Field(min_length=1, max_length=64)
     avail_start: int = Field(8, ge=0, le=23)
     avail_end: int = Field(17, ge=1, le=24)
     past_avg: float | None = Field(None, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def window_not_inverted(self):
+        if self.avail_end <= self.avail_start:
+            raise ValueError("avail_end must be later than avail_start")
+        return self
 
 
 class Assignment(BaseModel):
@@ -110,13 +119,25 @@ class Assignment(BaseModel):
 
 class ScheduleReq(BaseModel):
     date: str
-    households: list[HouseholdIn] | None = None
+    households: list[HouseholdIn] | None = Field(None, min_length=1, max_length=MAX_HOUSEHOLDS)
     time_limit: float = Field(15.0, ge=0.5, le=20.0)
+
+    @field_validator("households")
+    @classmethod
+    def ids_unique(cls, v):
+        # The solver keys variables by household id: a duplicate id silently books two slots as one household.
+        if v is not None:
+            seen, dups = set(), set()
+            for h in v:
+                (dups if h.id in seen else seen).add(h.id)
+            if dups:
+                raise ValueError(f"duplicate household ids: {sorted(dups)}")
+        return v
 
 
 class RescheduleReq(ScheduleReq):
     prev: dict[str, Assignment] | None = None  # omitted -> latest stored plan for this date
-    cancelled: list[str] = []
+    cancelled: list[str] = Field([], max_length=MAX_HOUSEHOLDS)
     time_limit: float = Field(8.0, ge=0.5, le=10.0)
 
 
@@ -216,7 +237,11 @@ def reschedule(req: RescheduleReq):
         prev_all = {h: (a["spot"], a["start"]) for h, a in stored.items()}
 
     cancelled = set(req.cancelled)
-    remaining = [h for h in households_of(req) if h.id not in cancelled]
+    hh = households_of(req)
+    unknown = cancelled - {h.id for h in hh}
+    if unknown:
+        raise HTTPException(400, f"cancelled ids are not households: {sorted(unknown)}")
+    remaining = [h for h in hh if h.id not in cancelled]
     prev = {h: k for h, k in prev_all.items() if h not in cancelled}
     stable = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=req.time_limit)
     free = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=min(req.time_limit, 5.0), w=Weights(move=0))
