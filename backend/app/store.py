@@ -1,5 +1,8 @@
 """Plan versions: DynamoDB when SUNSLOT_TABLE is set (Lambda), in-memory otherwise (local/tests).
-Table: pk = "PLAN#<date>", sk = "v000001"... (access pattern: latest version / history per date)."""
+Table: pk = "PLAN#<date>", sk = "v000001"... (access pattern: latest version / history per date).
+
+Each version also records the households it was solved for and the version it was derived from
+(parent), so a reschedule can rebuild the same problem and the history forms a real lineage."""
 from __future__ import annotations
 
 import json
@@ -24,15 +27,27 @@ class MemoryStore:
         it = items[-1]
         return it["version"], it["assignments"]
 
-    def save(self, day: str, assignments: dict, note: str = "") -> int:
+    def get(self, day: str, version: int) -> dict | None:
+        items = self._d.get(day, [])
+        return dict(items[version - 1]) if 1 <= version <= len(items) else None
+
+    def save(self, day: str, assignments: dict, note: str = "", households: list | None = None, parent: int | None = None) -> int:
         items = self._d.setdefault(day, [])
         v = len(items) + 1
-        items.append({"version": v, "created": _now(), "note": note, "assignments": assignments})
+        items.append(
+            {"version": v, "created": _now(), "note": note, "assignments": assignments, "households": households, "parent": parent}
+        )
         return v
 
     def history(self, day: str, limit: int = 10) -> list[dict]:
         rows = [
-            {"version": i["version"], "created": i["created"], "note": i["note"], "assigned": len(i["assignments"])}
+            {
+                "version": i["version"],
+                "created": i["created"],
+                "note": i["note"],
+                "assigned": len(i["assignments"]),
+                "parent": i["parent"],
+            }
             for i in reversed(self._d.get(day, []))
         ]
         return rows[:limit]
@@ -63,7 +78,21 @@ class DynamoStore:
         it = items[0]
         return int(it["version"]), json.loads(it["assignments"])
 
-    def save(self, day: str, assignments: dict, note: str = "") -> int:
+    def get(self, day: str, version: int) -> dict | None:
+        it = self._t.get_item(Key={"pk": self._pk(day), "sk": f"v{version:06d}"}).get("Item")
+        if not it:
+            return None
+        hh = it.get("households")
+        return {
+            "version": int(it["version"]),
+            "created": it["created"],
+            "note": it.get("note", ""),
+            "assignments": json.loads(it["assignments"]),
+            "households": json.loads(hh) if hh else None,  # older items have none
+            "parent": int(it["parent"]) if it.get("parent") is not None else None,
+        }
+
+    def save(self, day: str, assignments: dict, note: str = "", households: list | None = None, parent: int | None = None) -> int:
         from botocore.exceptions import ClientError
 
         for _ in range(3):
@@ -78,6 +107,8 @@ class DynamoStore:
                         "created": _now(),
                         "note": note,
                         "assignments": json.dumps(assignments),
+                        **({"households": json.dumps(households)} if households is not None else {}),
+                        **({"parent": parent} if parent is not None else {}),
                     },
                     ConditionExpression="attribute_not_exists(sk)",
                 )
@@ -94,6 +125,7 @@ class DynamoStore:
                 "created": i["created"],
                 "note": i.get("note", ""),
                 "assigned": len(json.loads(i["assignments"])),
+                "parent": int(i["parent"]) if i.get("parent") is not None else None,
             }
             for i in self._query(day, limit)
         ]

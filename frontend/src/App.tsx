@@ -117,7 +117,9 @@ export default function App() {
     setError(null);
     setReschedRes(null);
     try {
-      setSchedRes({ date, data: await runSchedule(date) });
+      const data = await runSchedule(date);
+      setSchedRes({ date, data });
+      if (!data.stored) setError(data.warning ?? "plan was not saved");
     } catch (e) {
       setError(msg(e));
     } finally {
@@ -140,7 +142,10 @@ export default function App() {
     setBusy("Re-solving with a move penalty...");
     setError(null);
     try {
-      setReschedRes({ date, data: await runReschedule(date, prev, all) });
+      const base = resched?.version ?? sched?.version ?? null;
+      const data = await runReschedule(date, prev, all, base);
+      setReschedRes({ date, data });
+      if (!data.stored) setError(data.warning ?? "plan was not saved");
     } catch (e) {
       setError(msg(e));
     } finally {

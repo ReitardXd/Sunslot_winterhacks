@@ -23,21 +23,21 @@ export type PlanOut = {
   stats: Stats;
 };
 export type BaselineOut = { stats: Stats; unserved: string[] };
-export type ScheduleResp = {
+/** Every plan-producing response says whether the plan was saved. */
+export type Saved = { version: number | null; stored: boolean; warning?: string };
+export type ScheduleResp = Saved & {
   date: string;
   source: string;
   slots: number;
   households: number;
-  version: number | null;
   baselines: { fcfs: BaselineOut; greedy: BaselineOut };
   optimised: PlanOut;
 };
-export type RescheduleResp = {
+export type RescheduleResp = Saved & {
   date: string;
   source: string;
   cancelled: string[];
   prev_version: number | null;
-  version: number | null;
   plan: PlanOut;
   diff: {
     kept: string[];
@@ -82,7 +82,8 @@ export const runReschedule = (
   date: string,
   prev: Record<string, { spot: string; start: number }>,
   cancelled: string[],
-) => post<RescheduleResp>("/api/reschedule", { date, prev, cancelled });
+  baseVersion: number | null, // server answers 409 if its latest plan is newer
+) => post<RescheduleResp>("/api/reschedule", { date, prev, cancelled, base_version: baseVersion });
 
 export type ForecastHour = {
   label: string;
