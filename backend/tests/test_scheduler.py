@@ -71,3 +71,35 @@ def test_diff():
     assert d["kept"] == ["a"]
     assert d["moved"] == {"b": (("A", 11), ("B", 11))}
     assert d["added"] == ["d"] and d["dropped"] == [] and d["cancelled"] == ["c"]
+
+
+def _force_no_solution(monkeypatch):
+    """Make CP-SAT report UNKNOWN, as it does when it runs out of time."""
+    from ortools.sat.python import cp_model
+    import scheduler.model as model
+
+    class TimedOut(cp_model.CpSolver):
+        def Solve(self, *a, **k):
+            super().Solve(*a, **k)  # run for real so WallTime() works, then report a timeout
+            return cp_model.UNKNOWN
+
+    monkeypatch.setattr(model.cp_model, "CpSolver", TimedOut)
+
+
+def test_no_solution_returns_greedy_fallback_not_error(monkeypatch):
+    _force_no_solution(monkeypatch)
+    hh = [Household(f"h{i}") for i in range(5)]
+    table = {(s, t): 1.0 for s in ("A", "B") for t in range(10, 12)}
+    p = solve(hh, [spot("A"), spot("B")], table, 1, workers=1)
+    assert p.status == "FALLBACK"
+    assert len(p.assign) == 4 and len(p.unserved) == 1  # 2 spots x 2 hours, cap 1
+    assert len(set(p.assign.values())) == 4
+
+
+def test_fallback_drops_prev_bookings_that_break_capacity(monkeypatch):
+    _force_no_solution(monkeypatch)
+    table = {("A", 10): 1.0}
+    prev = {"a": ("A", 10), "b": ("A", 10)}  # overbooked: capacity is 1
+    p = solve([Household("a"), Household("b")], [spot("A")], table, 1, prev=prev, workers=1)
+    assert p.status == "FALLBACK"
+    assert p.assign == {"a": ("A", 10)} and p.unserved == ["b"]

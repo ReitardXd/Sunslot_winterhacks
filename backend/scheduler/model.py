@@ -129,7 +129,21 @@ def solve(
     status = solver.Solve(m)
     name = solver.StatusName(status)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        raise RuntimeError(f"CP-SAT status {name}")
+        # No solution within the time limit: return the warm-start plan instead of failing.
+        # Re-check capacity while copying it, because a client-supplied prev plan may not respect it.
+        fallback: dict[str, tuple[str, int]] = {}
+        used: dict[tuple[str, int], int] = defaultdict(int)
+        for hid, k in hint.items():
+            k = tuple(k)
+            if (hid, k) not in x:
+                continue
+            hours = [(k[0], hr) for hr in range(k[1], k[1] + duration)]
+            if all(used[c] < cap[k[0]] for c in hours):
+                fallback[hid] = k
+                for c in hours:
+                    used[c] += 1
+        unserved += [hid for hid in by_h if hid not in fallback]
+        return Plan(assign=fallback, unserved=sorted(unserved), status="FALLBACK", solve_s=solver.WallTime())
 
     assign = {}
     for (hid, k), v in x.items():
