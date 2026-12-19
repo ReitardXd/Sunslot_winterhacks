@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="990" cy="170" r="170" fill="#f59e0b" opacity="0.12"/>
+  <g transform="translate(990 170)" stroke="#fbbf24" stroke-width="9" stroke-linecap="round">
+    <path d="M0 -112V-140"/>
+    <path d="M0 -112V-140" transform="rotate(30)"/>
+    <path d="M0 -112V-140" transform="rotate(60)"/>
+    <path d="M0 -112V-140" transform="rotate(90)"/>
+    <path d="M0 -112V-140" transform="rotate(120)"/>
+    <path d="M0 -112V-140" transform="rotate(150)"/>
+    <path d="M0 -112V-140" transform="rotate(180)"/>
+    <path d="M0 -112V-140" transform="rotate(210)"/>
+    <path d="M0 -112V-140" transform="rotate(240)"/>
+    <path d="M0 -112V-140" transform="rotate(270)"/>
+    <path d="M0 -112V-140" transform="rotate(300)"/>
+    <path d="M0 -112V-140" transform="rotate(330)"/>
+  </g>
+  <circle cx="990" cy="170" r="88" fill="url(#sun)"/>
+
+  <g fill="#334155">
+    <rect x="600" y="500" width="90" height="130"/>
+    <rect x="700" y="450" width="110" height="180"/>
+    <rect x="820" y="520" width="80" height="110"/>
+    <rect x="910" y="470" width="120" height="160"/>
+    <rect x="1040" y="530" width="100" height="100"/>
+  </g>
+  <g fill="#fbbf24" opacity="0.85">
+    <rect x="718" y="470" width="14" height="18"/>
+    <rect x="750" y="470" width="14" height="18"/>
+    <rect x="718" y="510" width="14" height="18"/>
+    <rect x="930" y="492" width="14" height="18"/>
+    <rect x="968" y="492" width="14" height="18"/>
+    <rect x="968" y="532" width="14" height="18"/>
+    <rect x="620" y="522" width="14" height="18"/>
+  </g>
+
+  <text x="70" y="250" font-size="116" font-weight="700" fill="#ffffff">SunSlot</text>
+  <text x="74" y="322" font-size="40" fill="#fbbf24">Where will your clothes actually dry?</text>
+  <text x="74" y="392" font-size="26" fill="#cbd5e1">Shadow-aware sunlight map + CP-SAT rooftop drying-slot scheduler</text>
+  <text x="74" y="432" font-size="26" fill="#94a3b8">WeMakeDevs x AWS WinterHacks 2026</text>
+</svg>

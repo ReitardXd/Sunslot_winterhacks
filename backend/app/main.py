@@ -1,4 +1,4 @@
-"""SunSlot API: FastAPI on Lambda via Mangum. Stateless: the client passes the previous plan back."""
+"""SunSlot API: FastAPI on Lambda via Mangum. Plan versions are stored in DynamoDB (or memory locally)."""
 from __future__ import annotations
 
 import json
@@ -18,13 +18,16 @@ from scheduler.model import DUR, Household, Weights, baseline, diff, load_househ
 from shadow.availability import best_windows, day_report, load_spots, to_jsonable
 from shadow.geometry import ORIGIN_LAT, ORIGIN_LON, BuildingIndex, load_buildings
 
+from .store import make_store
+
 DATA = Path(os.environ.get("SUNSLOT_DATA") or Path(__file__).resolve().parents[2] / "data")
 INDEX = BuildingIndex(load_buildings(DATA / "buildings.geojson"))
 SPOTS = load_spots(DATA / "spots.json")
 HOUSEHOLDS = load_households(DATA / "households.json")
+STORE = make_store()
 FORECAST_TTL_S = 1800
 
-app = FastAPI(title="SunSlot API", version="0.1")
+app = FastAPI(title="SunSlot API", version="0.2")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 _fc: dict = {"t": 0.0, "data": None, "src": ""}
@@ -85,6 +88,14 @@ def plan_json(plan, table) -> dict:
     }
 
 
+def save_plan(day: date, assign: dict, note: str):
+    try:
+        return STORE.save(day.isoformat(), {h: {"spot": k[0], "start": k[1]} for h, k in assign.items()}, note)
+    except Exception as e:  # persistence must never break the solver API
+        print(f"plan store error: {e}")
+        return None
+
+
 class HouseholdIn(BaseModel):
     id: str
     avail_start: int = Field(8, ge=0, le=23)
@@ -100,12 +111,13 @@ class Assignment(BaseModel):
 class ScheduleReq(BaseModel):
     date: str
     households: list[HouseholdIn] | None = None
-    time_limit: float = Field(20.0, ge=0.5, le=25.0)
+    time_limit: float = Field(15.0, ge=0.5, le=20.0)
 
 
 class RescheduleReq(ScheduleReq):
-    prev: dict[str, Assignment]
+    prev: dict[str, Assignment] | None = None  # omitted -> latest stored plan for this date
     cancelled: list[str] = []
+    time_limit: float = Field(8.0, ge=0.5, le=10.0)
 
 
 def households_of(req: ScheduleReq):
@@ -123,7 +135,7 @@ def run_solve(*args, **kwargs):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "buildings": len(INDEX.buildings), "spots": len(SPOTS), "households": len(HOUSEHOLDS)}
+    return {"ok": True, "buildings": len(INDEX.buildings), "spots": len(SPOTS), "households": len(HOUSEHOLDS), "store": STORE.kind}
 
 
 @app.get("/api/spots")
@@ -160,6 +172,12 @@ def availability(
     return {"date": day.isoformat(), "source": src, "spots": out}
 
 
+@app.get("/api/plans")
+def plans(date_: str = Query(alias="date"), limit: int = Query(10, ge=1, le=50)):
+    day = parse_day(date_)
+    return {"date": day.isoformat(), "store": STORE.kind, "versions": STORE.history(day.isoformat(), limit)}
+
+
 @app.post("/api/schedule")
 def schedule(req: ScheduleReq):
     day = parse_day(req.date)
@@ -168,11 +186,13 @@ def schedule(req: ScheduleReq):
     fcfs = baseline(hh, SPOTS, table, DUR, "fcfs")
     greedy = baseline(hh, SPOTS, table, DUR, "greedy")
     opt = run_solve(hh, SPOTS, table, DUR, time_limit=req.time_limit)
+    version = save_plan(day, opt.assign, "initial schedule")
     return {
         "date": day.isoformat(),
         "source": src,
         "slots": len(table),
         "households": len(hh),
+        "version": version,
         "baselines": {
             "fcfs": {"stats": stats(fcfs, table), "unserved": fcfs.unserved},
             "greedy": {"stats": stats(greedy, table), "unserved": greedy.unserved},
@@ -185,17 +205,30 @@ def schedule(req: ScheduleReq):
 def reschedule(req: RescheduleReq):
     day = parse_day(req.date)
     table, src = get_table(day)
+    prev_version = None
+    if req.prev is not None:
+        prev_all = {h: (a.spot, a.start) for h, a in req.prev.items()}
+    else:
+        latest = STORE.latest(day.isoformat())
+        if latest is None:
+            raise HTTPException(400, "no previous plan for this date; POST /api/schedule first")
+        prev_version, stored = latest
+        prev_all = {h: (a["spot"], a["start"]) for h, a in stored.items()}
+
     cancelled = set(req.cancelled)
     remaining = [h for h in households_of(req) if h.id not in cancelled]
-    prev = {h: (a.spot, a.start) for h, a in req.prev.items() if h not in cancelled}
+    prev = {h: k for h, k in prev_all.items() if h not in cancelled}
     stable = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=req.time_limit)
-    free = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=req.time_limit, w=Weights(move=0))
+    free = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=min(req.time_limit, 5.0), w=Weights(move=0))
     d = diff(prev, stable.assign, cancelled)
     d_free = diff(prev, free.assign, cancelled)
+    version = save_plan(day, stable.assign, f"re-solve after {len(cancelled)} cancellations")
     return {
         "date": day.isoformat(),
         "source": src,
         "cancelled": sorted(cancelled),
+        "prev_version": prev_version,
+        "version": version,
         "plan": plan_json(stable, table),
         "diff": {
             "kept": d["kept"],

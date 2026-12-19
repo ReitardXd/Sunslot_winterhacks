@@ -6,17 +6,59 @@ import {
   Popup,
   setWorkerUrl,
   type GeoJSONSource,
+  type ExpressionSpecification,
+  type StyleSpecification,
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { FeatureCollection, Polygon } from "geojson";
+import type { FeatureCollection, Point, Polygon } from "geojson";
 
 setWorkerUrl(workerUrl);
 
-type Props = { minutes: number };
+export type SpotProps = { id: string; capacity: number; day_score: number; occ: number; selected: boolean };
+export type SpotFC = FeatureCollection<Point, SpotProps>;
+export type ColorMode = "height" | "source";
+
+type Props = { minutes: number; spots: SpotFC; colorMode: ColorMode; onSelectSpot: (id: string) => void };
 type ShadowData = { date: string; step_min: number; steps: Record<string, FeatureCollection> };
 
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
+const STYLE_URL = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
+
+// Used when the basemap can't be fetched (blocked network, offline demo). Buildings, shadows and spots still work.
+const OFFLINE_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: "bg", type: "background", paint: { "background-color": "#e8eef4" } }],
+};
+
+const HEIGHT_EXPR: ExpressionSpecification = [
+  "interpolate", ["linear"], ["get", "height"],
+  3, "#f6eddc",
+  9, "#e9d6b3",
+  15, "#d6b88c",
+  21, "#bb976b",
+  30, "#8f6a47",
+];
+const SOURCE_EXPR: ExpressionSpecification = [
+  "match", ["get", "source"],
+  "manual", "#0d9488",
+  "estimated", "#d6c3a3",
+  "osm-height", "#94a3b8",
+  "levels", "#a8b5c7",
+  "#cbd5e1",
+];
+
+async function pickStyle(): Promise<StyleSpecification> {
+  try {
+    const res = await fetch(STYLE_URL, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as StyleSpecification;
+  } catch (e) {
+    console.warn("basemap style unavailable, using plain background:", e);
+    return OFFLINE_STYLE;
+  }
+}
 
 function getBounds(fc: FeatureCollection<Polygon>): LngLatBounds {
   const b = new LngLatBounds();
@@ -46,88 +88,134 @@ function applyShadows(map: MapLibreMap, data: ShadowData | null, minutes: number
   src.setData(data?.steps[String(minutes)] ?? EMPTY);
 }
 
-export default function SunMap({ minutes }: Props) {
+function applySpots(map: MapLibreMap, spots: SpotFC) {
+  const src = map.getSource("spots") as GeoJSONSource | undefined;
+  if (src) src.setData(spots);
+}
+
+function setBuildingColor(map: MapLibreMap, mode: ColorMode) {
+  if (!map.getLayer("buildings-3d")) return;
+  map.setPaintProperty("buildings-3d", "fill-extrusion-color", mode === "height" ? HEIGHT_EXPR : SOURCE_EXPR);
+}
+
+export default function SunMap({ minutes, spots, colorMode, onSelectSpot }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const shadowsRef = useRef<ShadowData | null>(null);
   const minutesRef = useRef(minutes);
+  const spotsRef = useRef<SpotFC>(spots);
+  const selectRef = useRef(onSelectSpot);
+  const colorRef = useRef<ColorMode>(colorMode);
 
   useEffect(() => {
     if (!container.current) return;
     let cancelled = false;
 
-    const map = new MapLibreMap({
-      container: container.current,
-      style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-      center: [80.2440, 12.9730],
-      zoom: 15,
-      pitch: 60,
-      bearing: -20,
-      maxPitch: 80,
-    });
-    mapRef.current = map;
-    map.addControl(new NavigationControl({ visualizePitch: true }), "top-right");
+    (async () => {
+      const style = await pickStyle();
+      if (cancelled || !container.current) return;
 
-    map.on("load", async () => {
-      const fc = await loadJson<FeatureCollection<Polygon>>("/data/buildings.geojson");
-      if (cancelled || !fc) return; // unmounted (StrictMode) or no data
-
-      map.addSource("shadows", { type: "geojson", data: EMPTY });
-      map.addSource("buildings", { type: "geojson", data: fc });
-      map.addLayer({
-        id: "buildings-3d",
-        type: "fill-extrusion",
-        source: "buildings",
-        paint: {
-          "fill-extrusion-height": ["get", "height"],
-          "fill-extrusion-base": 0,
-          "fill-extrusion-opacity": 0.9,
-          // colour by height source so patchy data is visible while hand-checking
-          "fill-extrusion-color": [
-            "match", ["get", "source"],
-            "manual", "#0d9488",
-            "estimated", "#d6c3a3",
-            "osm-height", "#94a3b8",
-            "levels", "#a8b5c7",
-            "#cbd5e1",
-          ],
-        },
+      const map = new MapLibreMap({
+        container: container.current,
+        style,
+        center: [80.2440, 12.9730],
+        zoom: 15,
+        pitch: 60,
+        bearing: -20,
+        maxPitch: 80,
       });
-      // ground shadows sit under the extruded buildings
-      map.addLayer(
-        {
-          id: "shadows-ground",
-          type: "fill",
-          source: "shadows",
-          paint: { "fill-color": "#0f172a", "fill-opacity": 0.38 },
-        },
-        "buildings-3d"
-      );
+      mapRef.current = map;
+      map.addControl(new NavigationControl({ visualizePitch: true }), "top-right");
 
-      // Click a building to see its id/height/source (copy the id into data/height-overrides.json).
-      map.on("click", "buildings-3d", (e) => {
-        const p = e.features?.[0]?.properties;
-        if (!p) return;
-        console.log(`"${p.id}": ${p.height},`);
-        new Popup({ closeButton: false })
-          .setLngLat(e.lngLat)
-          .setText(`id ${p.id} | ${p.height} m | ${p.source}`)
-          .addTo(map);
+      map.on("load", async () => {
+        const fc = await loadJson<FeatureCollection<Polygon>>("/data/buildings.geojson");
+        if (cancelled || !fc) return; // unmounted (StrictMode) or no data
+
+        map.addSource("shadows", { type: "geojson", data: EMPTY });
+        map.addSource("buildings", { type: "geojson", data: fc });
+        map.addLayer({
+          id: "buildings-3d",
+          type: "fill-extrusion",
+          source: "buildings",
+          paint: {
+            "fill-extrusion-height": ["get", "height"],
+            "fill-extrusion-base": 0,
+            "fill-extrusion-opacity": 0.95,
+            "fill-extrusion-color": "#e9d6b3",
+          },
+        });
+        setBuildingColor(map, colorRef.current);
+
+        // ground shadows sit under the extruded buildings
+        map.addLayer(
+          {
+            id: "shadows-ground",
+            type: "fill",
+            source: "shadows",
+            paint: { "fill-color": "#0f172a", "fill-opacity": 0.38 },
+          },
+          "buildings-3d"
+        );
+
+        // rooftop spots: size = capacity, colour = how full at the slider's hour (grey -> amber -> red)
+        map.addSource("spots", { type: "geojson", data: spotsRef.current });
+        map.addLayer({
+          id: "spots-halo",
+          type: "circle",
+          source: "spots",
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["get", "capacity"], 1, 15, 6, 24],
+            "circle-color": ["interpolate", ["linear"], ["get", "occ"], 0, "#94a3b8", 0.5, "#fbbf24", 1, "#dc2626"],
+            "circle-opacity": 0.28,
+            "circle-blur": 0.6,
+          },
+        });
+        map.addLayer({
+          id: "spots-circle",
+          type: "circle",
+          source: "spots",
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["get", "capacity"], 1, 8, 6, 15],
+            "circle-color": ["interpolate", ["linear"], ["get", "occ"], 0, "#94a3b8", 0.5, "#fbbf24", 1, "#dc2626"],
+            "circle-stroke-width": ["case", ["get", "selected"], 4, 2.5],
+            "circle-stroke-color": ["case", ["get", "selected"], "#0f172a", "#ffffff"],
+          },
+        });
+        map.on("click", "spots-circle", (e) => {
+          const f = e.features?.[0];
+          const id = f?.properties?.id;
+          if (typeof id === "string") selectRef.current(id);
+          if (f?.geometry.type === "Point") {
+            map.easeTo({ center: f.geometry.coordinates as [number, number], duration: 600 });
+          }
+        });
+        map.on("mouseenter", "spots-circle", () => (map.getCanvas().style.cursor = "pointer"));
+        map.on("mouseleave", "spots-circle", () => (map.getCanvas().style.cursor = ""));
+
+        // Click a building to see its id/height/source (copy the id into data/height-overrides.json).
+        map.on("click", "buildings-3d", (e) => {
+          if (map.queryRenderedFeatures(e.point, { layers: ["spots-circle"] }).length) return;
+          const p = e.features?.[0]?.properties;
+          if (!p) return;
+          console.log(`"${p.id}": ${p.height},`);
+          new Popup({ closeButton: false })
+            .setLngLat(e.lngLat)
+            .setText(`id ${p.id} | ${p.height} m | ${p.source}`)
+            .addTo(map);
+        });
+
+        if (fc.features.length) map.fitBounds(getBounds(fc), { padding: 60, duration: 0 });
+
+        const sh = await loadJson<ShadowData>("/data/shadows.json");
+        if (cancelled) return;
+        shadowsRef.current = sh;
+        applyShadows(map, sh, minutesRef.current);
       });
-      map.on("mouseenter", "buildings-3d", () => (map.getCanvas().style.cursor = "pointer"));
-      map.on("mouseleave", "buildings-3d", () => (map.getCanvas().style.cursor = ""));
-
-      if (fc.features.length) map.fitBounds(getBounds(fc), { padding: 60, duration: 0 });
-
-      const sh = await loadJson<ShadowData>("/data/shadows.json");
-      if (cancelled) return;
-      shadowsRef.current = sh;
-      applyShadows(map, sh, minutesRef.current);
-    });
+    })();
 
     return () => {
       cancelled = true;
-      map.remove();
+      mapRef.current?.remove();
       mapRef.current = null;
     };
   }, []);
@@ -138,6 +226,23 @@ export default function SunMap({ minutes }: Props) {
     const map = mapRef.current;
     if (map) applyShadows(map, shadowsRef.current, minutes);
   }, [minutes]);
+
+  // New spot data (occupancy, selection) -> update the layer.
+  useEffect(() => {
+    spotsRef.current = spots;
+    const map = mapRef.current;
+    if (map) applySpots(map, spots);
+  }, [spots]);
+
+  useEffect(() => {
+    colorRef.current = colorMode;
+    const map = mapRef.current;
+    if (map) setBuildingColor(map, colorMode);
+  }, [colorMode]);
+
+  useEffect(() => {
+    selectRef.current = onSelectSpot;
+  }, [onSelectSpot]);
 
   return <div ref={container} className="h-full w-full" />;
 }
