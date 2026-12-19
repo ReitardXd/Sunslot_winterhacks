@@ -4,6 +4,7 @@ import Panel from "./Panel";
 import TimeBar from "./TimeBar";
 import {
   getAvailability,
+  getDates,
   getForecast,
   getSpots,
   runReschedule,
@@ -15,7 +16,7 @@ import {
   type Spot,
 } from "./api";
 
-const DATES = ["2026-12-19", "2026-12-20"];
+const MAX_DATES = 3; // date buttons shown; the server lists every date its forecast covers
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Fetched<T> = { date: string; data: T };
@@ -24,7 +25,8 @@ export default function App() {
   const [minutes, setMinutes] = useState(12 * 60); // minutes since midnight IST
   const [playing, setPlaying] = useState(false);
   const [colorMode, setColorMode] = useState<ColorMode>("height");
-  const [date, setDate] = useState(DATES[0]);
+  const [dates, setDates] = useState<string[]>([]);
+  const [date, setDate] = useState(""); // set once the server says which dates it has
   const [spots, setSpots] = useState<Spot[]>([]);
   const [availRes, setAvailRes] = useState<Fetched<Availability> | null>(null);
   const [fcRes, setFcRes] = useState<Fetched<ForecastResp> | null>(null);
@@ -47,9 +49,17 @@ export default function App() {
     getSpots()
       .then(setSpots)
       .catch((e) => setError(msg(e)));
+    getDates()
+      .then((d) => {
+        const ds = d.dates.map((x) => x.date).slice(0, MAX_DATES);
+        setDates(ds);
+        setDate(ds.includes(d.today) ? d.today : (ds[0] ?? ""));
+      })
+      .catch((e) => setError(msg(e)));
   }, []);
 
   useEffect(() => {
+    if (!date) return;
     let live = true;
     getAvailability(date)
       .then((a) => {
@@ -102,6 +112,7 @@ export default function App() {
   }, [spots, avail, plan, hour, selected]);
 
   const run = async () => {
+    if (!date) return;
     setBusy("Solving with CP-SAT (up to ~15 s)...");
     setError(null);
     setReschedRes(null);
@@ -147,7 +158,7 @@ export default function App() {
     <div className="relative h-full w-full overflow-hidden">
       <SunMap minutes={minutes} spots={spotsFc} colorMode={colorMode} onSelectSpot={setSelected} />
       <Panel
-        dates={DATES}
+        dates={dates}
         date={date}
         onDate={setDate}
         avail={avail}

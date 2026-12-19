@@ -72,7 +72,10 @@ function post<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
+export type DatesResp = { today: string; dates: { date: string; source: string }[] };
+
 export const getSpots = () => request<Spot[]>("/api/spots");
+export const getDates = () => request<DatesResp>("/api/dates");
 export const getAvailability = (date: string) => request<Availability>(`/api/availability?date=${date}&len=3&top=3`);
 export const runSchedule = (date: string) => post<ScheduleResp>("/api/schedule", { date });
 export const runReschedule = (

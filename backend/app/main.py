@@ -5,7 +5,8 @@ import json
 import os
 import time
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
@@ -17,6 +18,7 @@ from common.forecast import fetch_raw, parse_response
 from scheduler.model import DUR, Household, Weights, baseline, diff, load_households, slot_table, solve, stats
 from shadow.availability import best_windows, day_report, load_spots, to_jsonable
 from shadow.geometry import ORIGIN_LAT, ORIGIN_LON, BuildingIndex, load_buildings
+from shadow.sun import IST
 
 from .store import make_store
 
@@ -30,26 +32,51 @@ FORECAST_TTL_S = 1800
 app = FastAPI(title="SunSlot API", version="0.2")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
-_fc: dict = {"t": 0.0, "data": None, "src": ""}
+FORECAST_RETRY_S = 120  # after a failed live fetch, try again soon instead of serving the snapshot for 30 min
+LIVE, SNAPSHOT = "open-meteo-live", "snapshot"
+
+_fc: dict = {}
 _rep: dict = {}
 
 
+@lru_cache(maxsize=1)
+def snapshot_forecast():
+    return parse_response(json.loads((DATA / "forecast-snapshot.json").read_text()))
+
+
 def get_forecast():
-    """Live Open-Meteo (cached 30 min in memory), falling back to the saved snapshot."""
+    """Hourly forecast and the set of dates that came from live data.
+
+    Live Open-Meteo is used for every hour it covers; the saved snapshot fills any other hour,
+    so a date the live window misses (or a failed fetch) still works. Cached 30 min after a
+    good fetch, but only FORECAST_RETRY_S after a failed one."""
     now = time.time()
-    if _fc["data"] is not None and now - _fc["t"] < FORECAST_TTL_S:
-        return _fc["data"], _fc["src"]
-    raw, src = None, ""
+    if _fc.get("data") is not None and now < _fc["until"]:
+        return _fc["data"], _fc["live"]
+    live, failed = {}, False
     if os.environ.get("SUNSLOT_OFFLINE") != "1":
         try:
-            raw, src = fetch_raw(ORIGIN_LAT, ORIGIN_LON, days=5, timeout=8.0), "open-meteo-live"
-        except Exception:
-            raw = None
-    if raw is None:
-        raw, src = json.loads((DATA / "forecast-snapshot.json").read_text()), "snapshot"
-    _fc.update(t=now, data=parse_response(raw), src=src)
+            live = parse_response(fetch_raw(ORIGIN_LAT, ORIGIN_LON, days=5, timeout=8.0))
+        except Exception as e:
+            print(f"live forecast unavailable, using snapshot: {e!r}")
+            failed = True
+    live_dates = {h.label.date() for h in live.values()}
+    _fc.update(
+        until=now + (FORECAST_RETRY_S if failed else FORECAST_TTL_S),
+        data={**snapshot_forecast(), **live},
+        live=live_dates,
+    )
     _rep.clear()
-    return _fc["data"], src
+    return _fc["data"], live_dates
+
+
+def source_for(day: date, live_dates) -> str:
+    return LIVE if day in live_dates else SNAPSHOT
+
+
+def daylight_dates(fc) -> list[date]:
+    """Dates with forecast hours across the drying day (not just a stray midnight label)."""
+    return sorted({h.label.date() for h in fc.values() if 6 <= h.label.hour <= 18})
 
 
 def parse_day(s: str) -> date:
@@ -60,13 +87,14 @@ def parse_day(s: str) -> date:
 
 
 def get_report(day: date):
-    fc, src = get_forecast()
-    if not any(h.label.date() == day for h in fc.values()):
-        raise HTTPException(400, f"{day} not covered by forecast ({src}: {min(fc):%Y-%m-%d} to {max(fc):%Y-%m-%d})")
+    fc, live = get_forecast()
+    covered = daylight_dates(fc)
+    if day not in covered:
+        raise HTTPException(400, f"{day} not covered by forecast ({covered[0]} to {covered[-1]}); see /api/dates")
     key = day.isoformat()
     if key not in _rep:
         _rep[key] = day_report(INDEX, SPOTS, fc, day, ORIGIN_LAT, ORIGIN_LON)
-    return _rep[key], src
+    return _rep[key], source_for(day, live)
 
 
 def get_table(day: date):
@@ -164,14 +192,24 @@ def spots():
     return [asdict(s) for s in SPOTS]
 
 
+@app.get("/api/dates")
+def dates():
+    """Dates the app can plan for: covered ones from today (IST) on, or all covered ones if none are."""
+    fc, live = get_forecast()
+    covered = daylight_dates(fc)
+    today = datetime.now(IST).date()
+    upcoming = [d for d in covered if d >= today] or covered
+    return {"today": today.isoformat(), "dates": [{"date": d.isoformat(), "source": source_for(d, live)} for d in upcoming]}
+
+
 @app.get("/api/forecast")
 def forecast(date_: str = Query(alias="date")):
     day = parse_day(date_)
-    fc, src = get_forecast()
+    fc, live = get_forecast()
     hours = sorted((h for h in fc.values() if h.label.date() == day), key=lambda h: h.label)
     if not hours:
-        raise HTTPException(400, f"{day} not covered by forecast ({src})")
-    return {"date": day.isoformat(), "source": src, "hours": to_jsonable(hours)}
+        raise HTTPException(400, f"{day} not covered by forecast; see /api/dates")
+    return {"date": day.isoformat(), "source": source_for(day, live), "hours": to_jsonable(hours)}
 
 
 @app.get("/api/availability")

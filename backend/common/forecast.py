@@ -54,7 +54,16 @@ def fetch_raw(lat: float, lon: float, days: int = 3, timeout: float = 20.0) -> d
 
 
 def parse_response(data: dict) -> dict[datetime, Hour]:
-    h = data["hourly"]
+    """Raises ValueError on a malformed payload (error body, missing or truncated columns),
+    so callers can fall back to another source instead of failing on every request."""
+    h = data.get("hourly") if isinstance(data, dict) else None
+    if not isinstance(h, dict) or not isinstance(h.get("time"), list) or not h["time"]:
+        reason = data.get("reason") if isinstance(data, dict) else None
+        raise ValueError(f"forecast payload has no hourly data{f': {reason}' if reason else ''}")
+    n = len(h["time"])
+    short = [name for name in HOURLY if isinstance(h.get(name), list) and len(h[name]) != n]
+    if short:
+        raise ValueError(f"forecast columns do not match the {n} timestamps: {short}")
 
     def col(name: str, i: int, default: float) -> float:
         v = h.get(name)
