@@ -251,6 +251,7 @@ def availability(
     out = {
         sid: {
             "day_score": r["day_score"],
+            "direct_sun_h": r["direct_sun_h"],
             "hours": to_jsonable(r["hours"]),
             "windows": to_jsonable(best_windows(r["hours"], len_h, top)),
         }

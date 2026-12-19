@@ -19,6 +19,17 @@ import {
 const MAX_DATES = 3; // date buttons shown; the server lists every date its forecast covers
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** Uniform random sample of k items (partial Fisher-Yates). sort(() => Math.random() - 0.5) is biased. */
+function sample<T>(items: T[], k: number): T[] {
+  const a = [...items];
+  const n = Math.min(k, a.length);
+  for (let i = 0; i < n; i++) {
+    const j = i + Math.floor(Math.random() * (a.length - i));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, n);
+}
+
 type Fetched<T> = { date: string; data: T };
 
 export default function App() {
@@ -35,12 +46,15 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fcErrRes, setFcErrRes] = useState<Fetched<string> | null>(null);
+  const [fcRetry, setFcRetry] = useState(0); // bump to refetch the forecast
 
   // Results belong to the date they were fetched for; switching date simply hides the old ones.
   const avail = availRes?.date === date ? availRes.data : null;
   const forecast = fcRes?.date === date ? fcRes.data : null;
   const sched = schedRes?.date === date ? schedRes.data : null;
   const resched = reschedRes?.date === date ? reschedRes.data : null;
+  const fcError = fcErrRes?.date === date ? fcErrRes.data : null;
   const cancelled = resched?.cancelled ?? [];
   const plan = resched?.plan ?? sched?.optimised ?? null;
   const hour = Math.floor(minutes / 60);
@@ -71,15 +85,26 @@ export default function App() {
       .catch((e) => {
         if (live) setError(msg(e));
       });
-    getForecast(date)
-      .then((f) => {
-        if (live) setFcRes({ date, data: f });
-      })
-      .catch(() => {});
     return () => {
       live = false;
     };
   }, [date]);
+
+  // Separate from availability so a forecast failure shows in the Sky card (with Retry) instead of "Loading" forever.
+  useEffect(() => {
+    if (!date) return;
+    let live = true;
+    getForecast(date)
+      .then((f) => {
+        if (live) setFcRes({ date, data: f });
+      })
+      .catch((e) => {
+        if (live) setFcErrRes({ date, data: msg(e) });
+      });
+    return () => {
+      live = false;
+    };
+  }, [date, fcRetry]);
 
   // "Play the day": advance the slider every 140 ms and loop.
   useEffect(() => {
@@ -134,7 +159,7 @@ export default function App() {
       .sort((a, b) => b[1].quality - a[1].quality)
       .slice(0, 30)
       .map(([h]) => h);
-    const pick = top.sort(() => Math.random() - 0.5).slice(0, 8);
+    const pick = sample(top, 8);
     const all = [...cancelled, ...pick];
     const prev = Object.fromEntries(
       Object.entries(plan.assignments).map(([h, a]) => [h, { spot: a.spot, start: a.start }]),
@@ -168,6 +193,11 @@ export default function App() {
         onDate={setDate}
         avail={avail}
         forecast={forecast}
+        forecastError={forecast ? null : fcError}
+        onRetryForecast={() => {
+          setFcErrRes(null);
+          setFcRetry((n) => n + 1);
+        }}
         spots={spots}
         selected={selected}
         hour={hour}

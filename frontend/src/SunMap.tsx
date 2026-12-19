@@ -129,22 +129,25 @@ export default function SunMap({ minutes, spots, colorMode, onSelectSpot }: Prop
 
       map.on("load", async () => {
         const fc = await loadJson<FeatureCollection<Polygon>>("/data/buildings.geojson");
-        if (cancelled || !fc) return; // unmounted (StrictMode) or no data
+        if (cancelled) return; // unmounted (StrictMode)
 
+        // Buildings are optional: without them the map still shows shadows and the rooftop spots (from the API).
         map.addSource("shadows", { type: "geojson", data: EMPTY });
-        map.addSource("buildings", { type: "geojson", data: fc });
-        map.addLayer({
-          id: "buildings-3d",
-          type: "fill-extrusion",
-          source: "buildings",
-          paint: {
-            "fill-extrusion-height": ["get", "height"],
-            "fill-extrusion-base": 0,
-            "fill-extrusion-opacity": 0.95,
-            "fill-extrusion-color": "#e9d6b3",
-          },
-        });
-        setBuildingColor(map, colorRef.current);
+        if (fc) {
+          map.addSource("buildings", { type: "geojson", data: fc });
+          map.addLayer({
+            id: "buildings-3d",
+            type: "fill-extrusion",
+            source: "buildings",
+            paint: {
+              "fill-extrusion-height": ["get", "height"],
+              "fill-extrusion-base": 0,
+              "fill-extrusion-opacity": 0.95,
+              "fill-extrusion-color": "#e9d6b3",
+            },
+          });
+          setBuildingColor(map, colorRef.current);
+        }
 
         // ground shadows sit under the extruded buildings
         map.addLayer(
@@ -154,7 +157,7 @@ export default function SunMap({ minutes, spots, colorMode, onSelectSpot }: Prop
             source: "shadows",
             paint: { "fill-color": "#0f172a", "fill-opacity": 0.38 },
           },
-          "buildings-3d"
+          fc ? "buildings-3d" : undefined
         );
 
         // rooftop spots: size = capacity, colour = how full at the slider's hour (grey -> amber -> red)
@@ -192,19 +195,20 @@ export default function SunMap({ minutes, spots, colorMode, onSelectSpot }: Prop
         map.on("mouseenter", "spots-circle", () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", "spots-circle", () => (map.getCanvas().style.cursor = ""));
 
-        // Click a building to see its id/height/source (copy the id into data/height-overrides.json).
-        map.on("click", "buildings-3d", (e) => {
-          if (map.queryRenderedFeatures(e.point, { layers: ["spots-circle"] }).length) return;
-          const p = e.features?.[0]?.properties;
-          if (!p) return;
-          console.log(`"${p.id}": ${p.height},`);
-          new Popup({ closeButton: false })
-            .setLngLat(e.lngLat)
-            .setText(`id ${p.id} | ${p.height} m | ${p.source}`)
-            .addTo(map);
-        });
+        if (fc) {
+          // Click a building to see its id/height/source (copy the id into data/height-overrides.json).
+          map.on("click", "buildings-3d", (e) => {
+            if (map.queryRenderedFeatures(e.point, { layers: ["spots-circle"] }).length) return;
+            const p = e.features?.[0]?.properties;
+            if (!p) return;
+            new Popup({ closeButton: false })
+              .setLngLat(e.lngLat)
+              .setText(`id ${p.id} | ${p.height} m | ${p.source}`)
+              .addTo(map);
+          });
+        }
 
-        if (fc.features.length) map.fitBounds(getBounds(fc), { padding: 60, duration: 0 });
+        if (fc?.features.length) map.fitBounds(getBounds(fc), { padding: 60, duration: 0 });
 
         const sh = await loadJson<ShadowData>("/data/shadows.json");
         if (cancelled) return;

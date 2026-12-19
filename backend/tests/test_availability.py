@@ -72,3 +72,17 @@ def test_scores_bounded_and_windows_do_not_overlap():
         assert a.end - a.start == timedelta(hours=3)
         for b in ws[i + 1 :]:
             assert a.end <= b.start or b.end <= a.start
+
+
+def test_direct_sun_hours_count_lit_steps_not_hours():
+    from common.forecast import label_for
+    from shadow.availability import day_report
+    from shadow.sun import day_steps
+
+    fc = forecast()
+    rep = day_report(OPEN, [SPOT], fc, DAY, ORIGIN_LAT, ORIGIN_LON)["A"]
+    lit_steps = sum(1 for t, _, _ in day_steps(DAY, ORIGIN_LAT, ORIGIN_LON) if label_for(t) in fc)
+    assert rep["direct_sun_h"] == lit_steps / 4  # every daylight 15-min step is lit on an open spot
+    # the old UI figure (sum of sunlit_frac) counts a sunrise hour with one lit step as a full hour
+    assert sum(h.sunlit_frac for h in rep["hours"]) > rep["direct_sun_h"]
+    assert day_report(WALL, [SPOT], fc, DAY, ORIGIN_LAT, ORIGIN_LON)["A"]["direct_sun_h"] == 0

@@ -16,6 +16,8 @@ type Props = {
   onDate: (d: string) => void;
   avail: Availability | null;
   forecast: ForecastResp | null;
+  forecastError: string | null;
+  onRetryForecast: () => void;
   spots: Spot[];
   selected: string | null;
   hour: number;
@@ -48,12 +50,21 @@ function Title({ children }: { children: ReactNode }) {
   return <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{children}</div>;
 }
 
-function Sky({ f }: { f: ForecastResp | null }) {
+function Sky({ f, error, onRetry }: { f: ForecastResp | null; error: string | null; onRetry: () => void }) {
   if (!f) {
     return (
       <Card>
         <Title>Sky</Title>
-        <div className="text-xs text-slate-400">Loading forecast...</div>
+        {error ? (
+          <div className="flex items-center gap-2 text-xs text-red-700">
+            <span>Forecast unavailable: {error}</span>
+            <button onClick={onRetry} className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 hover:bg-slate-200">
+              Retry
+            </button>
+          </div>
+        ) : (
+          <div className="text-xs text-slate-400">Loading forecast...</div>
+        )}
       </Card>
     );
   }
@@ -179,7 +190,7 @@ export default function Panel(p: Props) {
 
       {p.error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{p.error}</div>}
 
-      <Sky f={p.forecast} />
+      <Sky f={p.forecast} error={p.forecastError} onRetry={p.onRetryForecast} />
 
       <Card>
         <Title>Rooftop</Title>
@@ -192,7 +203,7 @@ export default function Panel(p: Props) {
               </span>
             </div>
             <div className="mb-2 text-xs text-slate-500">
-              {f2(sa.hours.reduce((s, h) => s + h.sunlit_frac, 0))} h of direct sun · day score {f2(sa.day_score)}
+              {f2(sa.direct_sun_h)} h of direct sun · day score {f2(sa.day_score)}
               {here !== null && ` · ${here}/${spot.capacity} booked at ${pad(p.hour)}:00`}
             </div>
             <div className="flex h-14 items-end gap-0.5">

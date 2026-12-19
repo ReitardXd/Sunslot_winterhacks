@@ -11,7 +11,7 @@ export type HourScore = {
   score: number;
 };
 export type Win = { start: string; end: string; avg_score: number };
-export type SpotAvail = { day_score: number; hours: HourScore[]; windows: Win[] };
+export type SpotAvail = { day_score: number; direct_sun_h: number; hours: HourScore[]; windows: Win[] };
 export type Availability = { date: string; source: string; spots: Record<string, SpotAvail> };
 export type Stats = { served: number; unserved: number; total: number; mean: number; p10: number; worst: number };
 export type SlotOut = { spot: string; start: number; end: number; quality: number };
