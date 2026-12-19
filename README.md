@@ -46,9 +46,22 @@ greedy booking that leaves people in the shade.
 
 ## Architecture
 
-`assets/architecture.png` shows the proposed AWS architecture; the full
-plain-text architecture explanation lives in
-[`assets/readme.txt`](assets/readme.txt).
+`assets/architecture.png` shows the **target** AWS architecture. Much of it is
+roadmap, not built yet. What exists today is below; the full plain-text
+explanation lives in [`assets/readme.txt`](assets/readme.txt).
+
+| In the diagram | Built today | Status |
+|---|---|---|
+| Browser (React + MapLibre) | Same | Built; runs locally (`npm run dev`) |
+| AWS Amplify hosting | Not set up | Roadmap |
+| API Gateway (HTTP API) | Defined in `infra/template.yaml` | Defined, **not deployed** |
+| Shadow & Availability Lambda + Scheduler Lambda | **One** Lambda (one FastAPI app) does both | Defined, not deployed |
+| S3 for `buildings.geojson` | Data files are baked into the container image | Roadmap |
+| DynamoDB: Spots, Households, Bookings, ForecastCache | **One** plans table (versioned plans); spots and households are JSON files in the image | Plans table defined, not deployed |
+| EventBridge + Forecast Refresh Lambda | Forecast is fetched on request and cached in memory for 30 min, with a saved snapshot as fallback | Roadmap |
+| Cognito (optional login) | No authentication | Roadmap |
+| Open-Meteo | Called by the API (read only; the "writes" arrow in the diagram is a mistake) | Built |
+| ECR + AWS SAM | SAM template and Dockerfile | Defined, not deployed |
 
 ```
   Build / offline pipeline                          Runtime (local or Lambda)
@@ -95,7 +108,7 @@ backend/
   common/forecast.py    Open-Meteo fetch + parse (labels are END of hour)
   shadow/               sun position, building geometry, availability, scripts
   scheduler/            CP-SAT model, baselines, diff, household generator
-  tests/                pytest suite (41 tests)
+  tests/                pytest suite (67 tests)
   Dockerfile            Lambda container image (Python 3.12)
   requirements.txt      full pinned local environment
   requirements-lambda.txt  minimal Lambda runtime deps
@@ -124,10 +137,9 @@ deployment. AWS credentials are not needed for local development or tests.
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate           # Windows: .venv\Scripts\Activate.ps1
-pip install -r requirements-lambda.txt pytest httpx uvicorn
-# or: pip install -r requirements.txt   (full pinned freeze; still install uvicorn separately)
+pip install -r requirements-lambda.txt pytest httpx uvicorn   # exact pinned versions (Python 3.12)
 
-python -m pytest -q                 # expect 41 passed
+python -m pytest -q                 # expect 67 passed
 python -m shadow.demo               # per-rooftop sun/shade strip
 python -m scheduler.demo --date 2026-12-19 --time 8
 ```
@@ -181,21 +193,30 @@ npm run build
 
 | Method | Path | Query / body | Returns |
 |---|---|---|---|
-| GET | `/health` | — | `{ok, buildings, spots, households, store}` |
+| GET | `/` | — | `{name, health, docs}` |
+| GET | `/health` | — | `{ok, buildings, spots, households, store}`; **503** if `SUNSLOT_TABLE` is set but the store fell back to memory |
+| GET | `/api/dates` | — | `{today, dates[{date, source}]}`: dates with forecast data, from today (IST) on |
 | GET | `/api/spots` | — | list of rooftop spots |
 | GET | `/api/forecast` | `date=YYYY-MM-DD` | `{date, source, hours[]}` |
-| GET | `/api/availability` | `date`, `len` (1–6, default 3), `top` (1–5, default 3) | per-spot hourly scores + best windows |
-| GET | `/api/plans` | `date`, `limit` (1–50, default 10) | `{date, store, versions[]}` newest first |
-| POST | `/api/schedule` | `{date, households?, time_limit?}` | baselines, CP-SAT plan, `version` |
-| POST | `/api/reschedule` | `{date, prev?, cancelled[], time_limit?}` | new plan, `diff`, `without_move_penalty`, `version` |
+| GET | `/api/availability` | `date`, `len` (1–6, default 3), `top` (1–5, default 3) | per-spot hourly scores, best windows, `direct_sun_h` |
+| GET | `/api/plans` | `date`, `limit` (1–50, default 10) | `{date, store, versions[]}` newest first, each with its `parent` version |
+| POST | `/api/schedule` | `{date, households?, time_limit?}` | baselines, CP-SAT plan, `version`, `stored` (+ `warning` if not saved) |
+| POST | `/api/reschedule` | `{date, prev?, base_version?, cancelled[], time_limit?}` | new plan, `diff`, `without_move_penalty`, `version`, `stored` |
 
 - `households` (optional) overrides the 200 households from
   `data/households.json`; each item is `{id, avail_start, avail_end, past_avg}`.
+  1–500 households, unique non-empty ids, `avail_end > avail_start` (else 422).
+  Each saved plan version keeps its household set, and reschedule reuses it.
 - `prev` on reschedule is `{household_id: {spot, start}}`. **If omitted, the
   latest stored plan for that date is used** (400 if none exists).
-- `time_limit` defaults: schedule `15` s (max 20), reschedule `8` s (max 10);
-  reschedule runs a second "no move penalty" comparison solve capped at 5 s.
-- `source` is `open-meteo-live` or `snapshot`.
+- `base_version` on reschedule: the version the client's plan came from. If the
+  stored plan has moved on, the API returns **409** instead of overwriting it.
+- `cancelled` ids must be households (400 otherwise).
+- `time_limit` defaults: schedule `15` s (max 20), reschedule `8` s (max 10).
+  Reschedule runs its two solves (with and without move penalty) side by side
+  with the same limit, so it takes about `time_limit`.
+- `source` is `open-meteo-live` or `snapshot`, per date: live data is used for
+  every hour it covers and the snapshot fills the rest.
 - Dates outside the forecast range return HTTP 400 with a clear message.
 
 ---
@@ -257,7 +278,10 @@ sam delete              # remove everything after judging to avoid charges
   Amplify/S3) — otherwise the built app still targets `localhost:8000`.
 - `AWS::Serverless` image deployments use an ECR repository; `sam deploy
   --guided` can create it.
-- CORS is currently open (`allow_origins=["*"]`) for the hackathon demo.
+- CORS only allows the origins in `SUNSLOT_CORS_ORIGINS` (local Vite servers by
+  default). When deploying, pass the hosted frontend's address:
+  `sam deploy --parameter-overrides AllowedOrigins=https://your-frontend.example`.
+- Lambda logs are kept for 14 days.
 
 ---
 
@@ -273,12 +297,12 @@ sam delete              # remove everything after judging to avoid charges
 
 ## Status, known issues and backlog
 
-- Repo tests: **41 passed** (backend) with clean `tsc`, `oxlint` and Vite build.
-- The CP-SAT `time_limit=2` used by API tests can intermittently return
-  `UNKNOWN` on a heavily loaded machine (API returns 500). This and other
-  known issues are documented in [`instructions.md`](instructions.md).
-- Offline snapshot ends 2026-12-19, while the UI's date picker also offers
-  2026-12-20 (works only with live forecast).
+- Repo tests: **67 passed** (backend) with clean `tsc`, `oxlint` and Vite build.
+- If CP-SAT finds no solution within the time limit, the API returns the
+  warm-start plan with status `FALLBACK` instead of an error.
+- The date buttons come from `GET /api/dates`, so the app only offers dates
+  the forecast covers. Offline, that is the snapshot (2026-12-17 to 2026-12-19).
+- More known issues are documented in [`instructions.md`](instructions.md).
 - Not yet implemented: authentication/Cognito, DynamoDB TTL/backups, plan
   history UI, hosted frontend, CI. See `instructions.md` for the prioritised
   list and contributor/AI-agent guidance.

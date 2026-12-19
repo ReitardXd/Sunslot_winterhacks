@@ -100,34 +100,34 @@ def solve(
         best[h.id] = max(round(table[k] * SCALE) for k in keys)
         by_h[h.id] = []
         for k in keys:
-            v = m.NewBoolVar(f"x_{h.id}_{k[0]}_{k[1]}")
+            v = m.new_bool_var(f"x_{h.id}_{k[0]}_{k[1]}")
             x[h.id, k] = v
             by_h[h.id].append((k, v))
             coef = round(table[k] * SCALE * wt) + w.serve + (w.move if prev.get(h.id) == k else 0)
             terms.append(coef * v)
             for hr in range(k[1], k[1] + duration):
                 cover[k[0], hr].append(v)
-        m.AddAtMostOne([v for _, v in by_h[h.id]])
+        m.add_at_most_one([v for _, v in by_h[h.id]])
 
     for (sid, _hr), vs in cover.items():
-        m.Add(sum(vs) <= cap[sid])
+        m.add(sum(vs) <= cap[sid])
 
-    max_reg = m.NewIntVar(0, max(best.values(), default=0), "max_regret")
+    max_reg = m.new_int_var(0, max(best.values(), default=0), "max_regret")
     for hid, kv in by_h.items():
         got = sum(round(table[k] * SCALE) * v for k, v in kv)
-        m.Add(max_reg >= best[hid] - got)  # unassigned household: regret = its best possible
-    m.Maximize(sum(terms) - w.fair * max_reg)
+        m.add(max_reg >= best[hid] - got)  # unassigned household: regret = its best possible
+    m.maximize(sum(terms) - w.fair * max_reg)
 
     # Warm start: previous plan if re-solving, else the greedy plan. Keeps short time limits reliable.
     hint = prev if prev else baseline(households, spots, table, duration, "greedy").assign
     for (hid, k), v in x.items():
-        m.AddHint(v, 1 if hint.get(hid) == k else 0)
+        m.add_hint(v, 1 if hint.get(hid) == k else 0)
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = time_limit
     solver.parameters.num_workers = workers
     solver.parameters.random_seed = 1
-    status = solver.Solve(m)
-    name = solver.StatusName(status)
+    status = solver.solve(m)
+    name = solver.status_name(status)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         # No solution within the time limit: return the warm-start plan instead of failing.
         # Re-check capacity while copying it, because a client-supplied prev plan may not respect it.
@@ -143,14 +143,14 @@ def solve(
                 for c in hours:
                     used[c] += 1
         unserved += [hid for hid in by_h if hid not in fallback]
-        return Plan(assign=fallback, unserved=sorted(unserved), status="FALLBACK", solve_s=solver.WallTime())
+        return Plan(assign=fallback, unserved=sorted(unserved), status="FALLBACK", solve_s=solver.wall_time)
 
     assign = {}
     for (hid, k), v in x.items():
-        if solver.Value(v) == 1:
+        if solver.value(v) == 1:
             assign[hid] = k
     unserved += [hid for hid in by_h if hid not in assign]
-    return Plan(assign=assign, unserved=sorted(unserved), status=name, solve_s=solver.WallTime())
+    return Plan(assign=assign, unserved=sorted(unserved), status=name, solve_s=solver.wall_time)
 
 
 def baseline(households, spots, table, duration: int = DUR, mode: str = "fcfs") -> Plan:

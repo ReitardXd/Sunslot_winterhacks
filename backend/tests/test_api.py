@@ -96,3 +96,11 @@ def test_valid_custom_households_still_schedule():
 def test_cancelling_unknown_household_is_400():
     r = client.post("/api/reschedule", json={"date": DAY, "prev": {}, "cancelled": ["NOPE"], "time_limit": 1})
     assert r.status_code == 400 and "NOPE" in r.text
+
+
+def test_root_route_and_cors_allow_only_configured_origins():
+    assert client.get("/").json()["health"] == "/health"
+    ok = client.get("/health", headers={"Origin": "http://localhost:5173"})
+    assert ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    other = client.get("/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in other.headers

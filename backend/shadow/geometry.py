@@ -51,16 +51,27 @@ class BuildingIndex:
 
 
 def load_buildings(path: str | Path) -> list[Building]:
+    """Polygon and MultiPolygon features; holes (courtyards) are kept. A MultiPolygon becomes one
+    Building per part with the same id, because the shadow code works on single polygons."""
     fc = json.loads(Path(path).read_text())
     out = []
     for f in fc["features"]:
-        ring = f["geometry"]["coordinates"][0]
-        poly = Polygon([to_xy(c[0], c[1]) for c in ring])
-        if not poly.is_valid:
-            poly = poly.buffer(0)
-        if poly.is_empty:
-            continue
-        out.append(Building(id=f["properties"]["id"], polygon=poly, height=float(f["properties"]["height"])))
+        geom = f["geometry"]
+        if geom["type"] == "Polygon":
+            parts = [geom["coordinates"]]
+        elif geom["type"] == "MultiPolygon":
+            parts = geom["coordinates"]
+        else:
+            continue  # points and lines cast no building shadow
+        for rings in parts:
+            xy = [[to_xy(c[0], c[1]) for c in ring] for ring in rings]
+            poly = Polygon(xy[0], xy[1:])
+            if not poly.is_valid:
+                poly = poly.buffer(0)
+            # buffer(0) can split a self-touching outline into a MultiPolygon
+            for p in getattr(poly, "geoms", [poly]):
+                if not p.is_empty:
+                    out.append(Building(id=f["properties"]["id"], polygon=p, height=float(f["properties"]["height"])))
     return out
 
 
