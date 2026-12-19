@@ -26,6 +26,7 @@ class HourScore:
     effective_wm2: float  # sunlit_frac * direct + diffuse
     rain: bool
     score: float  # 0..1
+    sun_min: int = 0  # minutes of direct sun in this hour (lit 15-min steps x 15)
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ def hourly_scores(
     if steps is None:
         steps = day_steps(day, lat, lon)
     x, y = to_xy(spot.lon, spot.lat)
+    step_min = int((steps[1][0] - steps[0][0]).total_seconds() // 60) if len(steps) > 1 else 15
     lit: dict[datetime, int] = defaultdict(int)
     tot: dict[datetime, int] = defaultdict(int)
     for t, alt, az in steps:
@@ -73,7 +75,7 @@ def hourly_scores(
             wf = 1 + min(h.wind_kmh, 20.0) * 0.01  # a little wind helps
             pf = 1 - 0.5 * min(100.0, h.precip_prob) / 100  # rain risk
             score = max(0.0, min(1.0, base * hf * wf * pf))
-        out.append(HourScore(lab, frac, h.direct, h.diffuse, eff, rain, score))
+        out.append(HourScore(lab, frac, h.direct, h.diffuse, eff, rain, score, lit[lab] * step_min))
     return out
 
 
@@ -107,6 +109,8 @@ def day_report(index, spots, forecast, day: date, lat: float, lon: float, length
             "hours": hs,
             "windows": best_windows(hs, length_h, top),
             "day_score": round(sum(h.score for h in hs), 3),
+            # Counted in lit steps, not summed sunlit_frac: a sunrise hour with one lit step is 15 min, not 1 h.
+            "direct_sun_h": round(sum(h.sun_min for h in hs) / 60, 2),
         }
     return report
 
