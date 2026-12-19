@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import date, datetime
 from functools import lru_cache
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from mangum import Mangum
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -116,12 +118,28 @@ def plan_json(plan, table) -> dict:
     }
 
 
-def save_plan(day: date, assign: dict, note: str):
+def save_plan(day: date, assign: dict, note: str, households, parent: int | None = None) -> dict:
+    """Persist a plan version. Never fails the request, but says so in the response when saving failed."""
     try:
-        return STORE.save(day.isoformat(), {h: {"spot": k[0], "start": k[1]} for h, k in assign.items()}, note)
-    except Exception as e:  # persistence must never break the solver API
-        print(f"plan store error: {e}")
-        return None
+        v = STORE.save(
+            day.isoformat(),
+            {h: {"spot": k[0], "start": k[1]} for h, k in assign.items()},
+            note,
+            households=[asdict(h) for h in households],
+            parent=parent,
+        )
+        return {"version": v, "stored": True}
+    except Exception as e:
+        print(f"plan store error: {e!r}")
+        return {"version": None, "stored": False, "warning": "plan was not saved; it cannot be rescheduled from the server"}
+
+
+def store_problem() -> str | None:
+    """A deployment configured for DynamoDB that is running on the in-memory store is broken:
+    plans differ per Lambda container and vanish when one is recycled."""
+    if os.environ.get("SUNSLOT_TABLE") and STORE.kind != "dynamodb":
+        return f"SUNSLOT_TABLE is set but the plan store is '{STORE.kind}'"
+    return None
 
 
 MAX_HOUSEHOLDS = 500  # the demo has 200; much larger payloads can outrun the Lambda timeout
@@ -165,14 +183,20 @@ class ScheduleReq(BaseModel):
 
 class RescheduleReq(ScheduleReq):
     prev: dict[str, Assignment] | None = None  # omitted -> latest stored plan for this date
+    # Version the client's plan came from. If the stored plan has moved on since, 409 instead of
+    # silently re-solving from a stale base (two tabs overwriting each other's work).
+    base_version: int | None = Field(None, ge=1)
     cancelled: list[str] = Field([], max_length=MAX_HOUSEHOLDS)
     time_limit: float = Field(8.0, ge=0.5, le=10.0)
 
 
-def households_of(req: ScheduleReq):
-    if req.households is None:
-        return HOUSEHOLDS
-    return [Household(h.id, h.avail_start, h.avail_end, h.past_avg) for h in req.households]
+def households_of(req: ScheduleReq, stored: list[dict] | None = None):
+    """Request households if given, else the ones a stored plan was solved for, else the demo set."""
+    if req.households is not None:
+        return [Household(h.id, h.avail_start, h.avail_end, h.past_avg) for h in req.households]
+    if stored:
+        return [Household(**h) for h in stored]
+    return HOUSEHOLDS
 
 
 def run_solve(*args, **kwargs):
@@ -184,7 +208,11 @@ def run_solve(*args, **kwargs):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "buildings": len(INDEX.buildings), "spots": len(SPOTS), "households": len(HOUSEHOLDS), "store": STORE.kind}
+    body = {"ok": True, "buildings": len(INDEX.buildings), "spots": len(SPOTS), "households": len(HOUSEHOLDS), "store": STORE.kind}
+    problem = store_problem()
+    if problem:
+        return JSONResponse({**body, "ok": False, "error": problem}, status_code=503)
+    return body
 
 
 @app.get("/api/spots")
@@ -245,13 +273,13 @@ def schedule(req: ScheduleReq):
     fcfs = baseline(hh, SPOTS, table, DUR, "fcfs")
     greedy = baseline(hh, SPOTS, table, DUR, "greedy")
     opt = run_solve(hh, SPOTS, table, DUR, time_limit=req.time_limit)
-    version = save_plan(day, opt.assign, "initial schedule")
+    saved = save_plan(day, opt.assign, "initial schedule", hh)
     return {
         "date": day.isoformat(),
         "source": src,
         "slots": len(table),
         "households": len(hh),
-        "version": version,
+        **saved,
         "baselines": {
             "fcfs": {"stats": stats(fcfs, table), "unserved": fcfs.unserved},
             "greedy": {"stats": stats(greedy, table), "unserved": greedy.unserved},
@@ -264,34 +292,44 @@ def schedule(req: ScheduleReq):
 def reschedule(req: RescheduleReq):
     day = parse_day(req.date)
     table, src = get_table(day)
-    prev_version = None
+    key = day.isoformat()
+    latest = STORE.latest(key)
+    if req.base_version is not None and (latest is None or latest[0] != req.base_version):
+        now = latest[0] if latest else None
+        raise HTTPException(409, f"plan changed: you sent base_version {req.base_version}, latest is {now}; reload it")
     if req.prev is not None:
+        prev_version = req.base_version
         prev_all = {h: (a.spot, a.start) for h, a in req.prev.items()}
     else:
-        latest = STORE.latest(day.isoformat())
         if latest is None:
             raise HTTPException(400, "no previous plan for this date; POST /api/schedule first")
         prev_version, stored = latest
         prev_all = {h: (a["spot"], a["start"]) for h, a in stored.items()}
+    base = STORE.get(key, prev_version) if prev_version is not None else None
 
     cancelled = set(req.cancelled)
-    hh = households_of(req)
+    hh = households_of(req, base and base.get("households"))
     unknown = cancelled - {h.id for h in hh}
     if unknown:
         raise HTTPException(400, f"cancelled ids are not households: {sorted(unknown)}")
     remaining = [h for h in hh if h.id not in cancelled]
     prev = {h: k for h, k in prev_all.items() if h not in cancelled}
-    stable = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=req.time_limit)
-    free = run_solve(remaining, SPOTS, table, DUR, prev=prev, time_limit=min(req.time_limit, 5.0), w=Weights(move=0))
+    # Both solves run side by side with the same time limit and the same warm start, so the request
+    # takes ~time_limit (not the sum of two solves) and the with/without move penalty comparison is fair.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_stable = pool.submit(run_solve, remaining, SPOTS, table, DUR, prev=prev, time_limit=req.time_limit)
+        f_free = pool.submit(run_solve, remaining, SPOTS, table, DUR, prev=prev, time_limit=req.time_limit, w=Weights(move=0))
+        stable, free = f_stable.result(), f_free.result()
     d = diff(prev, stable.assign, cancelled)
     d_free = diff(prev, free.assign, cancelled)
-    version = save_plan(day, stable.assign, f"re-solve after {len(cancelled)} cancellations")
+    # Store the full household set (not just the remaining ones): clients send cancellations cumulatively.
+    saved = save_plan(day, stable.assign, f"re-solve after {len(cancelled)} cancellations", hh, parent=prev_version)
     return {
         "date": day.isoformat(),
         "source": src,
         "cancelled": sorted(cancelled),
         "prev_version": prev_version,
-        "version": version,
+        **saved,
         "plan": plan_json(stable, table),
         "diff": {
             "kept": d["kept"],
