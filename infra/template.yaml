@@ -14,6 +14,17 @@ Globals:
     MemorySize: 3008   # more memory = more vCPU for CP-SAT
 
 Resources:
+  # Explicit HTTP API so requests can be throttled: the API is public with no login, and each
+  # schedule call runs a solver for up to 20 s, so unthrottled traffic could burn the account's credits.
+  # (Lambda reserved concurrency is not used: new accounts have a concurrency limit of 10, and
+  # reserving any of it fails the deploy.)
+  SunSlotHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 5     # steady requests per second, whole API
+        ThrottlingBurstLimit: 10   # short bursts above that; extra requests get HTTP 429
+
   PlansTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -46,11 +57,13 @@ Resources:
         Proxy:
           Type: HttpApi
           Properties:
+            ApiId: !Ref SunSlotHttpApi
             Path: /{proxy+}
             Method: ANY
         Root:
           Type: HttpApi
           Properties:
+            ApiId: !Ref SunSlotHttpApi
             Path: /
             Method: ANY
     Metadata:
@@ -68,6 +81,6 @@ Resources:
 Outputs:
   ApiUrl:
     Description: Base URL of the HTTP API
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+    Value: !Sub "https://${SunSlotHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   PlansTableName:
     Value: !Ref PlansTable
