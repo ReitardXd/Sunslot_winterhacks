@@ -51,24 +51,30 @@ with status `FALLBACK`.
 
 ```
 Browser (React + TypeScript + MapLibre GL)
-   |  static: buildings.geojson, shadows.json (precomputed)
-   |  HTTPS
+   ^  static app + data/buildings.geojson, data/shadows.json
+   |  served by AWS Amplify Hosting; CARTO basemap tiles (plain fallback)
+   |  HTTPS: /api/spots, /api/forecast, /api/availability, /api/schedule,
+   |         /api/reschedule, /api/plans, /api/dates, /health
    v
-API Gateway (HTTP API) --> AWS Lambda (container image)
-                            FastAPI + Mangum, Shapely, OR-Tools CP-SAT
-                              |                         |
-                              v                         v
-                      DynamoDB (plan versions)   Open-Meteo forecast
-                                                 (saved snapshot as fallback)
+API Gateway (HTTP API) --> AWS Lambda: SunSlotApi (container image from ECR)
+                             FastAPI + Mangum, shadow/availability engine,
+                             Open-Meteo client, OR-Tools CP-SAT scheduler
+                               |              |                |
+                               v              v                v
+                   DynamoDB PlansTable   Open-Meteo API   CloudWatch Logs
+                   (plan versions)       (baked snapshot  (14-day retention)
+                                          fallback)
 ```
 
 ![Architecture](assets/architecture.png)
 
-Infrastructure is defined with AWS SAM in `infra/template.yaml`. Buildings, rooftops,
-households and a forecast snapshot are baked into the Lambda image. Locally, plan versions are
-kept in memory instead of DynamoDB. Requests are throttled at the HTTP API (5 requests per
-second steady, burst 10) so the public, login-less solver cannot burn the account's credits;
-over-limit requests get HTTP 429.
+Infrastructure is defined with AWS SAM in `infra/template.yaml`, which creates the HTTP API,
+the Lambda and its ECR image, the DynamoDB table, the log group and the IAM role. The frontend
+is hosted separately on AWS Amplify. Buildings, rooftops, households and a forecast snapshot
+are baked into the Lambda image, and `shadows.json` is precomputed offline into
+`frontend/public/data`. Locally, plan versions are kept in memory instead of DynamoDB.
+Requests are throttled at the HTTP API (5 requests per second steady, burst 10) so the public,
+login-less solver cannot burn the account's credits; over-limit requests get HTTP 429.
 
 ## Results
 
