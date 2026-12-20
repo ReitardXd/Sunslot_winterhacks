@@ -66,7 +66,9 @@ API Gateway (HTTP API) --> AWS Lambda (container image)
 
 Infrastructure is defined with AWS SAM in `infra/template.yaml`. Buildings, rooftops,
 households and a forecast snapshot are baked into the Lambda image. Locally, plan versions are
-kept in memory instead of DynamoDB.
+kept in memory instead of DynamoDB. Requests are throttled at the HTTP API (5 requests per
+second steady, burst 10) so the public, login-less solver cannot burn the account's credits;
+over-limit requests get HTTP 429.
 
 ## Results
 
@@ -152,6 +154,8 @@ sam deploy --guided      # stack: sunslot, region: ap-south-1
 
 At the `AllowedOrigins` prompt, enter the exact origin the frontend runs from (for example
 `http://localhost:5173`). Then check `<ApiUrl>/health`, which should report `"store":"dynamodb"`.
+The HTTP API is throttled in `infra/template.yaml` (`SunSlotHttpApi`: 5 requests/second steady,
+burst 10); adjust those values there if you expect more traffic.
 Remove everything afterwards with `sam delete --stack-name sunslot`.
 
 ## Repository layout
