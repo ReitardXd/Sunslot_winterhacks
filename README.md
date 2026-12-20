@@ -156,6 +156,10 @@ At the `AllowedOrigins` prompt, enter the exact origin the frontend runs from (f
 `http://localhost:5173`). Then check `<ApiUrl>/health`, which should report `"store":"dynamodb"`.
 The HTTP API is throttled in `infra/template.yaml` (`SunSlotHttpApi`: 5 requests/second steady,
 burst 10); adjust those values there if you expect more traffic.
+
+Live demo: https://main.d9qrnp4d15uvm.amplifyapp.com (frontend hosted on AWS Amplify; the API's
+CORS allows this origin alongside localhost).
+
 Remove everything afterwards with `sam delete --stack-name sunslot`.
 
 ## Repository layout
