@@ -353,7 +353,11 @@ def reschedule(req: RescheduleReq):
             "dropped": d["dropped"],
             "cancelled": d["cancelled"],
         },
-        "without_move_penalty": {"moved": len(d_free["moved"]), "stats": stats(free, table)},
+        "without_move_penalty": (
+            {"moved": None, "stats": None, "status": "FALLBACK"}
+            if free.status == "FALLBACK"
+            else {"moved": len(d_free["moved"]), "stats": stats(free, table), "status": free.status}
+        ),
     }
 
 

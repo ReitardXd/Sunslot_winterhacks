@@ -8,9 +8,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import app.main as main  # noqa: E402
 from app.store import MemoryStore  # noqa: E402
+from _dates import DAY  # noqa: E402
 
 client = TestClient(main.app)
-DAY = "2026-12-19"
 CUSTOM = [{"id": f"C{i:02d}", "avail_start": 9, "avail_end": 16} for i in range(20)]
 
 

@@ -301,15 +301,17 @@ export default function Panel(p: Props) {
       {p.resched && (
         <Card>
           <Title>After {p.resched.cancelled.length} cancellations</Title>
-          <div className="mb-3 grid grid-cols-2 gap-2">
+          <div className={`mb-3 grid gap-2 ${p.resched.without_move_penalty.moved === null ? "grid-cols-1" : "grid-cols-2"}`}>
             <div className="rounded-xl bg-emerald-50 p-3 text-center">
               <div className="text-2xl font-bold text-emerald-700">{moved.length}</div>
               <div className="text-[11px] text-emerald-700">households moved (with move penalty)</div>
             </div>
-            <div className="rounded-xl bg-slate-100 p-3 text-center">
-              <div className="text-2xl font-bold text-slate-600">{p.resched.without_move_penalty.moved}</div>
-              <div className="text-[11px] text-slate-500">would move without it</div>
-            </div>
+            {p.resched.without_move_penalty.moved !== null && (
+              <div className="rounded-xl bg-slate-100 p-3 text-center">
+                <div className="text-2xl font-bold text-slate-600">{p.resched.without_move_penalty.moved}</div>
+                <div className="text-[11px] text-slate-500">would move without it</div>
+              </div>
+            )}
           </div>
           <div className="mb-1 text-xs text-slate-500">
             {p.resched.diff.kept.length} bookings kept · {p.resched.plan.stats.served} served · plan v{p.resched.version ?? "-"}

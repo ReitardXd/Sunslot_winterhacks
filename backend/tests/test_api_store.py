@@ -5,10 +5,10 @@ os.environ.pop("SUNSLOT_TABLE", None)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from _dates import DAY, OTHER_DAY  # noqa: E402
 from app.main import app  # noqa: E402
 
 client = TestClient(app)
-DAY = "2026-12-19"
 
 
 def test_reschedule_uses_stored_plan_when_prev_omitted():
@@ -28,4 +28,4 @@ def test_plans_endpoint_lists_versions():
 
 
 def test_reschedule_without_any_plan_is_400():
-    assert client.post("/api/reschedule", json={"date": "2026-12-20", "cancelled": []}).status_code == 400
+    assert client.post("/api/reschedule", json={"date": OTHER_DAY, "cancelled": []}).status_code == 400

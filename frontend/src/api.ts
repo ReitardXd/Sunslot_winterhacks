@@ -46,7 +46,7 @@ export type RescheduleResp = Saved & {
     dropped: string[];
     cancelled: string[];
   };
-  without_move_penalty: { moved: number; stats: Stats };
+  without_move_penalty: { moved: number | null; stats: Stats | null; status: string };
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
