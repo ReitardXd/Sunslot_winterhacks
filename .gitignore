@@ -10,3 +10,8 @@ dist/
 
 # Secrets
 .env
+.env.local
+
+# AWS SAM
+.aws-sam/
+samconfig.toml

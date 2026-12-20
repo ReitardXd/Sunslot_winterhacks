@@ -1,0 +1,4 @@
+-r requirements-lambda.txt
+pytest
+httpx
+uvicorn
