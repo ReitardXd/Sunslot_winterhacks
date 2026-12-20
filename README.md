@@ -11,6 +11,8 @@ In dense residential areas, neighbouring buildings cast long winter shadows and 
 change the picture hour by hour, so nobody knows which rooftop dries clothes best, or
 when. SunSlot works that out and then fairly assigns households to shared rooftop slots.
 
+[Live demo](https://main.d9qrnp4d15uvm.amplifyapp.com) · [Writeup](https://reitardxd.tech/posts/sunslot/) · [Source](https://github.com/ReitardXd/Sunslot_winterhacks)
+
 ## What it does
 
 - **3D shadow map** of a real Chennai neighbourhood (Perungudi / Palavakkam). Building
@@ -164,7 +166,7 @@ The HTTP API is throttled in `infra/template.yaml` (`SunSlotHttpApi`: 5 requests
 burst 10); adjust those values there if you expect more traffic.
 
 Live demo: https://main.d9qrnp4d15uvm.amplifyapp.com (frontend hosted on AWS Amplify; the API's
-CORS allows this origin alongside localhost).
+CORS allows this origin alongside localhost). Project writeup: https://reitardxd.tech/posts/sunslot/
 
 Remove everything afterwards with `sam delete --stack-name sunslot`.
 
